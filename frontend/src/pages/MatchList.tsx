@@ -79,7 +79,7 @@ function MatchList() {
                       <strong>{match.time}</strong>
                     </div>
 
-                    <Link to={`/match-control/${match.id}`} className="match-action">
+                    <Link to={`/match-control/${match.id}`} className="match-action orange">
                       Управлять
                     </Link>
                   </div>
