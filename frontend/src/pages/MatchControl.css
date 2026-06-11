@@ -373,3 +373,14 @@
     margin-top: 22px;
   }
 }
+
+.backend-message {
+  margin: 0 0 18px;
+  color: #2cffb2;
+  text-align: center;
+  font-weight: 800;
+}
+
+.backend-message.error {
+  color: #ff9b44;
+}

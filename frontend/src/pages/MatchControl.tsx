@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { matches, tournaments } from "../data/mockData";
+import { getGameStateRequest, updateScoreRequest } from "../api/client";
 import "./MatchControl.css";
 
 type Player = {
@@ -18,16 +19,23 @@ function createPlayers(prefix: string): Player[] {
     profileId: index === 0 ? "player-a1" : "player-a2",
   }));
 }
+
 function MatchControl() {
   const { matchId } = useParams();
 
-  const match = matches.find((item) => item.id === matchId) || matches[0];
+  const fallbackMatch = matches.find((item) => item.id === matchId) || matches[0];
 
   const tournament =
-    tournaments.find((item) => item.id === match.tournamentId) || tournaments[0];
+    tournaments.find((item) => item.id === fallbackMatch.tournamentId) ||
+    tournaments[0];
 
-  const [scoreA, setScoreA] = useState(match.scoreA ?? 0);
-  const [scoreB, setScoreB] = useState(match.scoreB ?? 0);
+  const apiMatchId = matchId || fallbackMatch.id;
+
+  const [homeTeam, setHomeTeam] = useState(fallbackMatch.teamA);
+  const [awayTeam, setAwayTeam] = useState(fallbackMatch.teamB);
+  const [scoreA, setScoreA] = useState(fallbackMatch.scoreA ?? 0);
+  const [scoreB, setScoreB] = useState(fallbackMatch.scoreB ?? 0);
+  const [backendMessage, setBackendMessage] = useState("");
 
   const [teamAPlayers, setTeamAPlayers] = useState<Player[]>(
     createPlayers("team-a")
@@ -39,9 +47,55 @@ function MatchControl() {
 
   const [savedMessage, setSavedMessage] = useState("");
 
+  useEffect(() => {
+    let isCancelled = false;
+
+    async function loadMatchFromBackend() {
+      try {
+        const backendMatch = await getGameStateRequest(apiMatchId);
+
+        if (isCancelled) {
+          return;
+        }
+
+        setHomeTeam(backendMatch.home_team);
+        setAwayTeam(backendMatch.away_team);
+        setScoreA(backendMatch.home_score);
+        setScoreB(backendMatch.away_score);
+        setBackendMessage("");
+      } catch {
+        if (!isCancelled) {
+          setBackendMessage(
+            "Backend недоступен или матч не найден. Используются demo-данные."
+          );
+        }
+      }
+    }
+
+    loadMatchFromBackend();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [apiMatchId]);
+
   const score = useMemo(() => {
     return `[${scoreA} : ${scoreB}]`;
   }, [scoreA, scoreB]);
+
+  const updateBackendScore = async (nextScoreA: number, nextScoreB: number) => {
+    setScoreA(nextScoreA);
+    setScoreB(nextScoreB);
+
+    try {
+      await updateScoreRequest(apiMatchId, nextScoreA, nextScoreB);
+      setBackendMessage("Счёт сохранён на backend");
+    } catch {
+      setBackendMessage(
+        "Счёт изменён на фронте, но не сохранился на backend"
+      );
+    }
+  };
 
   const updatePlayerName = (
     team: "A" | "B",
@@ -79,30 +133,47 @@ function MatchControl() {
         <div>
           <h1>Управление матчем</h1>
           <p>
-            {tournament.title} / {match.stage}
+            {tournament.title} / {fallbackMatch.stage}
           </p>
         </div>
 
         <Link
-          to={`/tournaments/${match.tournamentId}/matches`}
+          to={`/tournaments/${fallbackMatch.tournamentId}/matches`}
           className="match-control-back"
         >
           ← Назад к матчам
         </Link>
       </header>
 
+      {backendMessage && (
+        <p
+          className={
+            backendMessage.includes("не")
+              ? "backend-message error"
+              : "backend-message"
+          }
+        >
+          {backendMessage}
+        </p>
+      )}
+
       <section className="score-board">
         <div className="score-team score-team-a">
-          <h2>{match.teamA}</h2>
+          <h2>{homeTeam}</h2>
 
           <div className="score-actions">
-            <button type="button" onClick={() => setScoreA((value) => value + 1)}>
+            <button
+              type="button"
+              onClick={() => updateBackendScore(scoreA + 1, scoreB)}
+            >
               +1
             </button>
 
             <button
               type="button"
-              onClick={() => setScoreA((value) => Math.max(0, value - 1))}
+              onClick={() =>
+                updateBackendScore(Math.max(0, scoreA - 1), scoreB)
+              }
             >
               -1
             </button>
@@ -112,16 +183,21 @@ function MatchControl() {
         <div className="main-score">{score}</div>
 
         <div className="score-team score-team-b">
-          <h2>{match.teamB}</h2>
+          <h2>{awayTeam}</h2>
 
           <div className="score-actions">
-            <button type="button" onClick={() => setScoreB((value) => value + 1)}>
+            <button
+              type="button"
+              onClick={() => updateBackendScore(scoreA, scoreB + 1)}
+            >
               +1
             </button>
 
             <button
               type="button"
-              onClick={() => setScoreB((value) => Math.max(0, value - 1))}
+              onClick={() =>
+                updateBackendScore(scoreA, Math.max(0, scoreB - 1))
+              }
             >
               -1
             </button>
@@ -147,7 +223,11 @@ function MatchControl() {
                   }
                   placeholder="Введите имя →"
                 />
-                <Link to={`/players/${player.profileId}`} className="player-profile-link">
+
+                <Link
+                  to={`/players/${player.profileId}`}
+                  className="player-profile-link"
+                >
                   Профиль
                 </Link>
               </label>
@@ -172,6 +252,13 @@ function MatchControl() {
                   }
                   placeholder="Введите имя →"
                 />
+
+                <Link
+                  to={`/players/${player.profileId}`}
+                  className="player-profile-link"
+                >
+                  Профиль
+                </Link>
               </label>
             ))}
           </div>
@@ -183,7 +270,7 @@ function MatchControl() {
           💾 Сохранить изменения
         </button>
 
-        <Link to="/overlay-preview" className="overlay-link">
+        <Link to={`/overlay-preview/${apiMatchId}`} className="overlay-link">
           Открыть оверлей
         </Link>
       </section>

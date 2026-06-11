@@ -1,4 +1,6 @@
+from __future__ import annotations
 import uuid
+from typing import Optional
 from datetime import datetime
 from sqlalchemy import String, Integer, DateTime, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -30,8 +32,7 @@ class Match(Base):
     timer_seconds: Mapped[int] = mapped_column(Integer, default=0)
     sport: Mapped[str] = mapped_column(String(50), default="football")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
-    start_time: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-
+    start_time: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     players: Mapped[list["PlayerStats"]] = relationship(
         back_populates="match", cascade="all, delete-orphan"
     )
