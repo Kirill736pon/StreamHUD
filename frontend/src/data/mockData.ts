@@ -1,4 +1,4 @@
-import type { Tournament } from "../types";
+import type { Match, Tournament } from "../types";
 
 export const tournaments: Tournament[] = [
   {
@@ -36,5 +36,76 @@ export const tournaments: Tournament[] = [
     matchesCount: 8,
     status: "Finished",
     accent: "green",
+  },
+];
+
+export const matches: Match[] = [
+  {
+    id: "match-1",
+    tournamentId: "innopolis-cup-2026",
+    stage: "Групповой этап",
+    date: "12 июня",
+    time: "18:00",
+    teamA: "Innopolis Falcons",
+    teamB: "KFU Wolves",
+    scoreA: 0,
+    scoreB: 0,
+    status: "Live",
+    column: "left",
+  },
+  {
+    id: "match-2",
+    tournamentId: "innopolis-cup-2026",
+    stage: "Групповой этап",
+    date: "12 июня",
+    time: "20:00",
+    teamA: "IT Tigers",
+    teamB: "Kazan Lions",
+    status: "Scheduled",
+    column: "left",
+  },
+  {
+    id: "match-3",
+    tournamentId: "innopolis-cup-2026",
+    stage: "Групповой этап",
+    date: "13 июня",
+    time: "17:30",
+    teamA: "Cyber Bears",
+    teamB: "Red Foxes",
+    status: "Scheduled",
+    column: "left",
+  },
+  {
+    id: "match-4",
+    tournamentId: "innopolis-cup-2026",
+    stage: "Плей-офф",
+    date: "14 июня",
+    time: "18:00",
+    teamA: "Green Wolves",
+    teamB: "White Sharks",
+    status: "Scheduled",
+    column: "right",
+  },
+  {
+    id: "match-5",
+    tournamentId: "innopolis-cup-2026",
+    stage: "Плей-офф",
+    date: "15 июня",
+    time: "19:00",
+    teamA: "Blue Eagles",
+    teamB: "Orange Bulls",
+    status: "Scheduled",
+    column: "right",
+  },
+  {
+    id: "match-6",
+    tournamentId: "innopolis-cup-2026",
+    stage: "Финал",
+    date: "20 июня",
+    time: "20:00",
+    teamA: "Победитель A",
+    teamB: "Победитель B",
+    status: "Scheduled",
+    column: "right",
   },
 ];

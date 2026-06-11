@@ -95,7 +95,7 @@ function Dashboard() {
               </div>
 
               <div className="tournament-actions">
-                <Link to="/match-control/demo-match" className="primary-link">
+                <Link to={`/tournaments/${tournament.id}/matches`} className="primary-link">
                   Открыть матчи
                 </Link>
 

@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
+import MatchList from "./pages/MatchList";
 import MatchControl from "./pages/MatchControl";
 import OverlayPreview from "./pages/OverlayPreview";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -12,6 +13,7 @@ function App() {
 
       <Route element={<ProtectedRoute />}>
         <Route path="/" element={<Dashboard />} />
+        <Route path="/tournaments/:tournamentId/matches" element={<MatchList />} />
         <Route path="/match-control/:matchId" element={<MatchControl />} />
         <Route path="/overlay-preview" element={<OverlayPreview />} />
       </Route>
