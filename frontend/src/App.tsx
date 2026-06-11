@@ -1,21 +1,11 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import Login from "./pages/Login";
+import Dashboard from "./pages/Dashboard";
+import MatchList from "./pages/MatchList";
+import MatchControl from "./pages/MatchControl";
+import OverlayPreview from "./pages/OverlayPreview";
+import PlayerProfile from "./pages/PlayerProfile";
 import ProtectedRoute from "./components/ProtectedRoute";
-import { useAuth } from "./context/AuthContext";
-
-function AdminHome() {
-  const { username, logout } = useAuth();
-
-  return (
-    <div>
-      <h1>StreamHUD Admin Panel</h1>
-      <p>Вы вошли как: {username}</p>
-      <button type="button" onClick={logout}>
-        Выйти
-      </button>
-    </div>
-  );
-}
 
 function App() {
   return (
@@ -23,8 +13,15 @@ function App() {
       <Route path="/login" element={<Login />} />
 
       <Route element={<ProtectedRoute />}>
-        <Route path="/" element={<AdminHome />} />
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/tournaments/:tournamentId/matches" element={<MatchList />} />
+        <Route path="/match-control/:matchId" element={<MatchControl />} />
+        <Route path="/overlay-preview" element={<OverlayPreview />} />
+        <Route path="/overlay-preview/:matchId" element={<OverlayPreview />} />
+        <Route path="/players/:playerId" element={<PlayerProfile />} />
       </Route>
+
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

@@ -6,12 +6,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { adminUsers } from "../data/adminUsers";
+import { loginRequest, logoutRequest } from "../api/client";
 
 type AuthContextValue = {
   isAuthenticated: boolean;
   username: string | null;
-  login: (username: string, password: string) => boolean;
+  login: (username: string, password: string) => Promise<boolean>;
   logout: () => void;
 };
 
@@ -45,30 +45,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const login = (inputUsername: string, inputPassword: string): boolean => {
-    const admin = adminUsers.find(
-      (user) =>
-        user.username === inputUsername &&
-        user.password === inputPassword &&
-        user.role === "admin"
-    );
+  const login = async (
+    inputUsername: string,
+    inputPassword: string
+  ): Promise<boolean> => {
+    try {
+      const result = await loginRequest(inputUsername, inputPassword);
 
-    if (!admin) {
+      if (!result.success || !result.username) {
+        return false;
+      }
+
+      const authData: StoredAuth = {
+        username: result.username,
+        role: "admin",
+      };
+
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authData));
+      setUsername(result.username);
+
+      return true;
+    } catch {
       return false;
     }
-
-    const authData: StoredAuth = {
-      username: admin.username,
-      role: admin.role,
-    };
-
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authData));
-    setUsername(admin.username);
-
-    return true;
   };
 
   const logout = () => {
+    void logoutRequest();
     localStorage.removeItem(AUTH_STORAGE_KEY);
     setUsername(null);
   };

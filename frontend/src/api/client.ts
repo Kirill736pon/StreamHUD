@@ -1,0 +1,123 @@
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const response = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {}),
+    },
+  });
+
+  const text = await response.text();
+
+  if (!response.ok) {
+    throw new Error(text || `Request failed with status ${response.status}`);
+  }
+
+  if (!text) {
+    return undefined as T;
+  }
+
+  return JSON.parse(text) as T;
+}
+
+export type LoginResponse = {
+  success: boolean;
+  username?: string;
+  message?: string;
+};
+
+export type BackendMatch = {
+  id: string;
+  home_team: string;
+  away_team: string;
+  home_score: number;
+  away_score: number;
+  status: string;
+  timer_seconds: number;
+  sport: string;
+  created_at: string;
+  start_time?: string | null;
+};
+
+export type BackendPlayerStats = {
+  id: string;
+  match_id: string;
+  player_name: string;
+  team: string;
+  goals: number;
+  assists: number;
+  yellow_cards: number;
+  red_cards: number;
+  shots: number;
+  shots_on_target: number;
+};
+
+export type OverlayData = {
+  match: BackendMatch;
+  overlay_config: {
+    show_score: boolean;
+    show_timer: boolean;
+    show_player_stats: boolean;
+    selected_player_ids: string[];
+  };
+  player_stats: BackendPlayerStats[];
+};
+
+export function loginRequest(username: string, password: string) {
+  return request<LoginResponse>("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ username, password }),
+  });
+}
+
+export function logoutRequest() {
+  return request<{ success: boolean }>("/api/auth/logout", {
+    method: "POST",
+  });
+}
+
+export function getMatchesRequest() {
+  return request<BackendMatch[]>("/api/matches");
+}
+
+export function getMatchRequest(matchId: string) {
+  return request<BackendMatch>(`/api/matches/${matchId}`);
+}
+
+export function getGameStateRequest(matchId: string) {
+  return request<BackendMatch>(`/api/matches/${matchId}/game`);
+}
+
+export function updateScoreRequest(
+  matchId: string,
+  homeScore: number,
+  awayScore: number
+) {
+  return request<BackendMatch>(`/api/matches/${matchId}/game/score`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      home_score: homeScore,
+      away_score: awayScore,
+    }),
+  });
+}
+
+export function updateTimerRequest(
+  matchId: string,
+  action: "start" | "pause" | "reset" | "set",
+  seconds?: number
+) {
+  return request<BackendMatch>(`/api/matches/${matchId}/game/timer`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      action,
+      seconds,
+    }),
+  });
+}
+
+export function getOverlayRequest(matchId: string) {
+  return request<OverlayData>(`/api/matches/${matchId}/overlay`);
+}
