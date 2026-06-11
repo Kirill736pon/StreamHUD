@@ -1,4 +1,9 @@
-import type { Match, Tournament } from "../types";
+import type {
+  Match,
+  PlayerMatchHistory,
+  PlayerProfile,
+  Tournament,
+} from "../types";
 
 export const tournaments: Tournament[] = [
   {
@@ -107,5 +112,91 @@ export const matches: Match[] = [
     teamB: "Победитель B",
     status: "Scheduled",
     column: "right",
+  },
+];
+
+export const playerProfiles: PlayerProfile[] = [
+  {
+    id: "player-a1",
+    name: "Алексей Морозов",
+    team: "Innopolis Falcons",
+    role: "Нападающий",
+    avatarLetter: "A",
+    matches: 12,
+    wins: 8,
+    winRate: 67,
+  },
+  {
+    id: "player-a2",
+    name: "Илья Соколов",
+    team: "Innopolis Falcons",
+    role: "Полузащитник",
+    avatarLetter: "И",
+    matches: 10,
+    wins: 6,
+    winRate: 60,
+  },
+  {
+    id: "player-b1",
+    name: "Тимур Хасанов",
+    team: "KFU Wolves",
+    role: "Защитник",
+    avatarLetter: "Т",
+    matches: 11,
+    wins: 7,
+    winRate: 64,
+  },
+];
+
+export const playerMatchHistory: PlayerMatchHistory[] = [
+  {
+    id: "history-1",
+    playerId: "player-a1",
+    matchName: "Матч #1",
+    teams: "Innopolis Falcons vs KFU Wolves",
+    score: "3 : 1",
+    result: "Победа",
+    date: "15.06.2026",
+    tournament: "Кубок Иннополиса 2026",
+  },
+  {
+    id: "history-2",
+    playerId: "player-a1",
+    matchName: "Матч #2",
+    teams: "Innopolis Falcons vs IT Tigers",
+    score: "2 : 0",
+    result: "Победа",
+    date: "10.06.2026",
+    tournament: "Кубок Иннополиса 2026",
+  },
+  {
+    id: "history-3",
+    playerId: "player-a1",
+    matchName: "Матч #3",
+    teams: "Innopolis Falcons vs Cyber Bears",
+    score: "1 : 2",
+    result: "Поражение",
+    date: "05.06.2026",
+    tournament: "Кубок Иннополиса 2026",
+  },
+  {
+    id: "history-4",
+    playerId: "player-a1",
+    matchName: "Матч #4",
+    teams: "Innopolis Falcons vs Green Wolves",
+    score: "3 : 2",
+    result: "Победа",
+    date: "01.06.2026",
+    tournament: "Весенний кубок",
+  },
+  {
+    id: "history-5",
+    playerId: "player-a1",
+    matchName: "Матч #5",
+    teams: "Innopolis Falcons vs White Sharks",
+    score: "0 : 2",
+    result: "Поражение",
+    date: "28.05.2026",
+    tournament: "Весенний кубок",
   },
 ];

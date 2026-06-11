@@ -28,3 +28,25 @@ export type Match = {
   status: MatchStatus;
   column: "left" | "right";
 };
+
+export type PlayerProfile = {
+  id: string;
+  name: string;
+  team: string;
+  role: string;
+  avatarLetter: string;
+  matches: number;
+  wins: number;
+  winRate: number;
+};
+
+export type PlayerMatchHistory = {
+  id: string;
+  playerId: string;
+  matchName: string;
+  teams: string;
+  score: string;
+  result: "Победа" | "Поражение";
+  date: string;
+  tournament: string;
+};

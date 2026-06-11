@@ -7,6 +7,7 @@ type Player = {
   id: string;
   label: string;
   name: string;
+  profileId: string;
 };
 
 function createPlayers(prefix: string): Player[] {
@@ -14,9 +15,9 @@ function createPlayers(prefix: string): Player[] {
     id: `${prefix}-${index + 1}`,
     label: `Игрок ${index + 1}`,
     name: "",
+    profileId: index === 0 ? "player-a1" : "player-a2",
   }));
 }
-
 function MatchControl() {
   const { matchId } = useParams();
 
@@ -146,6 +147,9 @@ function MatchControl() {
                   }
                   placeholder="Введите имя →"
                 />
+                <Link to={`/players/${player.profileId}`} className="player-profile-link">
+                  Профиль
+                </Link>
               </label>
             ))}
           </div>
