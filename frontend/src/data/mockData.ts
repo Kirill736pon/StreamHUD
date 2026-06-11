@@ -1,0 +1,40 @@
+import type { Tournament } from "../types";
+
+export const tournaments: Tournament[] = [
+  {
+    id: "innopolis-cup-2026",
+    title: "Кубок Иннополиса 2026",
+    sport: "Футбол",
+    season: "Сезон 2025/2026",
+    stage: "Групповой этап",
+    dateRange: "12 июня - 20 июня",
+    teamsCount: 8,
+    matchesCount: 16,
+    status: "Live",
+    accent: "cyan",
+  },
+  {
+    id: "kfu-hockey-league",
+    title: "Студенческая хоккейная лига",
+    sport: "Хоккей",
+    season: "Сезон 2025/2026",
+    stage: "Полуфинал",
+    dateRange: "3 июля - 15 июля",
+    teamsCount: 6,
+    matchesCount: 12,
+    status: "Upcoming",
+    accent: "orange",
+  },
+  {
+    id: "university-basketball",
+    title: "University Basketball Cup",
+    sport: "Баскетбол",
+    season: "Весенний сезон",
+    stage: "Финал",
+    dateRange: "1 мая - 30 мая",
+    teamsCount: 4,
+    matchesCount: 8,
+    status: "Finished",
+    accent: "green",
+  },
+];
