@@ -126,18 +126,6 @@ function MatchList() {
             </div>
           </div>
         </section>
-
-        <nav className="match-bottom-navigation">
-          <Link to="/" className="match-bottom-item">
-            Турниры
-          </Link>
-          <span className="match-bottom-item active">Матчи</span>
-          <span className="match-bottom-item">Игроки</span>
-          <Link to="/overlay-preview" className="match-bottom-item">
-            Оверлей
-          </Link>
-          <span className="match-bottom-item">Настройки</span>
-        </nav>
       </section>
     </main>
   );

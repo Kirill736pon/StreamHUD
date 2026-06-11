@@ -89,21 +89,6 @@ function PlayerProfile() {
             ))}
           </div>
         </section>
-
-        <nav className="player-bottom-navigation">
-          <Link to="/" className="player-bottom-item">
-            Турниры
-          </Link>
-          <Link to="/tournaments/innopolis-cup-2026/matches" className="player-bottom-item">
-            Матчи
-          </Link>
-          <span className="player-bottom-item active">Статистика</span>
-          <Link to="/overlay-preview" className="player-bottom-item">
-            Оверлеи
-          </Link>
-          <span className="player-bottom-item">Настройки</span>
-        </nav>
-
         <div className="player-floating-avatar">{player.avatarLetter}</div>
       </section>
     </main>

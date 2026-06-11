@@ -205,17 +205,7 @@
   color: #ff9b44;
 }
 
-.player-bottom-navigation {
-  width: fit-content;
-  display: flex;
-  gap: 8px;
-  margin: 28px auto 0;
-  padding: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
-}
+
 
 .player-bottom-item {
   border: none;
@@ -231,20 +221,7 @@
   color: #73ecff;
 }
 
-.player-floating-avatar {
-  position: fixed;
-  right: 44px;
-  bottom: 42px;
-  width: 48px;
-  height: 48px;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #05dbff 0%, #ff8725 100%);
-  color: #ffffff;
-  font-weight: 950;
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.32);
-}
+
 
 @media (max-width: 980px) {
   .player-profile-header {
@@ -270,12 +247,6 @@
   .player-history-row {
     width: 920px;
   }
-
-  .player-bottom-navigation {
-    width: 100%;
-    overflow-x: auto;
-    justify-content: flex-start;
-  }
 }
 
 @media (max-width: 560px) {
@@ -289,9 +260,5 @@
 
   .player-main-info h2 {
     font-size: 28px;
-  }
-
-  .player-floating-avatar {
-    display: none;
   }
 }

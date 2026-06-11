@@ -106,24 +106,6 @@ function Dashboard() {
             </article>
           ))}
         </section>
-
-        <nav className="bottom-navigation">
-          <button type="button" className="bottom-navigation-item active">
-            Турниры
-          </button>
-          <button type="button" className="bottom-navigation-item">
-            Матчи
-          </button>
-          <button type="button" className="bottom-navigation-item">
-            Игроки
-          </button>
-          <button type="button" className="bottom-navigation-item">
-            Оверлей
-          </button>
-          <button type="button" className="bottom-navigation-item">
-            Настройки
-          </button>
-        </nav>
       </section>
     </main>
   );
