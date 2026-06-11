@@ -1,0 +1,115 @@
+from pydantic import BaseModel
+from datetime import datetime
+from typing import Optional
+
+
+# --- Auth ---
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class LoginResponse(BaseModel):
+    success: bool
+    username: Optional[str] = None
+    message: Optional[str] = None
+
+
+# --- Match ---
+
+class MatchStatus(str):
+    SCHEDULED = "scheduled"
+    LIVE = "live"
+    PAUSED = "paused"
+    FINISHED = "finished"
+
+
+class MatchCreate(BaseModel):
+    home_team: str
+    away_team: str
+    start_time: Optional[datetime] = None
+    sport: str = "football"
+
+
+class MatchUpdate(BaseModel):
+    home_team: Optional[str] = None
+    away_team: Optional[str] = None
+    status: Optional[str] = None
+    sport: Optional[str] = None
+
+
+class MatchResponse(BaseModel):
+    id: str
+    home_team: str
+    away_team: str
+    home_score: int = 0
+    away_score: int = 0
+    status: str = "scheduled"
+    timer_seconds: int = 0
+    sport: str
+    created_at: datetime
+    start_time: Optional[datetime] = None
+
+
+# --- Score/Timer ---
+
+class ScoreUpdate(BaseModel):
+    home_score: Optional[int] = None
+    away_score: Optional[int] = None
+
+
+class TimerUpdate(BaseModel):
+    action: str  # "start", "pause", "reset", "set"
+    seconds: Optional[int] = None
+
+
+# --- Player Stats ---
+
+class PlayerStatsCreate(BaseModel):
+    match_id: str
+    player_name: str
+    team: str  # "home" or "away"
+    goals: int = 0
+    assists: int = 0
+    yellow_cards: int = 0
+    red_cards: int = 0
+    shots: int = 0
+    shots_on_target: int = 0
+
+
+class PlayerStatsUpdate(BaseModel):
+    goals: Optional[int] = None
+    assists: Optional[int] = None
+    yellow_cards: Optional[int] = None
+    red_cards: Optional[int] = None
+    shots: Optional[int] = None
+    shots_on_target: Optional[int] = None
+
+
+class PlayerStatsResponse(BaseModel):
+    id: str
+    match_id: str
+    player_name: str
+    team: str
+    goals: int
+    assists: int
+    yellow_cards: int
+    red_cards: int
+    shots: int
+    shots_on_target: int
+
+
+# --- Overlay ---
+
+class OverlayConfig(BaseModel):
+    show_score: bool = True
+    show_timer: bool = True
+    show_player_stats: bool = False
+    selected_player_ids: list[str] = []
+
+
+class OverlayData(BaseModel):
+    match: MatchResponse
+    overlay_config: OverlayConfig
+    player_stats: list[PlayerStatsResponse]
