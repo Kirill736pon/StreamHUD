@@ -20,29 +20,24 @@ function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (isAuthenticated) {
     return <Navigate to="/" replace />;
   }
 
- const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-  event.preventDefault();
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
 
-  setIsSubmitting(true);
-  setErrorMessage("");
+    const isLoginSuccessful = login(username.trim(), password);
 
-  const isLoginSuccessful = await login(username.trim(), password);
+    if (!isLoginSuccessful) {
+      setErrorMessage("Неверный логин или пароль");
+      return;
+    }
 
-  setIsSubmitting(false);
+    navigate(from, { replace: true });
+  };
 
-  if (!isLoginSuccessful) {
-    setErrorMessage("Неверный логин или пароль");
-    return;
-  }
-
-  navigate(from, { replace: true });
-};
   return (
     <div className="login-page">
       <div className="login-decor login-decor-top" />
