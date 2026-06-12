@@ -149,6 +149,8 @@ export type BracketRound = {
 export type TournamentBracketData = {
   tournament_id: string;
   tournament_title: string;
+  bracket_id: string;
+  template_id: string;
   teams: BracketTeam[];
   rounds: BracketRound[];
 };

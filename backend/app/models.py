@@ -52,6 +52,7 @@ class MatchResponse(BaseModel):
     start_time: Optional[datetime] = None
 
     tournament_id: Optional[str] = None
+    bracket_id: Optional[str] = None
     round_index: Optional[int] = None
     round_name: Optional[str] = None
     bracket_order: Optional[int] = None
@@ -153,5 +154,7 @@ class BracketRoundResponse(BaseModel):
 class TournamentBracketResponse(BaseModel):
     tournament_id: str
     tournament_title: str
+    bracket_id: str
+    template_id: str
     teams: list[BracketTeamResponse]
     rounds: list[BracketRoundResponse]
