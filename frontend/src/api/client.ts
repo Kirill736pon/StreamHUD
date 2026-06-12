@@ -121,3 +121,40 @@ export function updateTimerRequest(
 export function getOverlayRequest(matchId: string) {
   return request<OverlayData>(`/api/matches/${matchId}/overlay`);
 }
+export type BracketTeam = {
+  id: string;
+  name: string;
+  seed: number;
+};
+
+export type BracketMatch = {
+  id: string;
+  round_index: number;
+  round_name: string;
+  bracket_order: number;
+  home_team: string;
+  away_team: string;
+  home_score: number;
+  away_score: number;
+  status: string;
+  winner_team?: string | null;
+};
+
+export type BracketRound = {
+  round_index: number;
+  round_name: string;
+  matches: BracketMatch[];
+};
+
+export type TournamentBracketData = {
+  tournament_id: string;
+  tournament_title: string;
+  teams: BracketTeam[];
+  rounds: BracketRound[];
+};
+
+export function getTournamentBracketRequest(tournamentId: string) {
+  return request<TournamentBracketData>(
+    `/api/tournaments/${tournamentId}/bracket`
+  );
+}

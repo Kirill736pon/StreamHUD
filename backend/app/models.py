@@ -51,6 +51,13 @@ class MatchResponse(BaseModel):
     created_at: datetime
     start_time: Optional[datetime] = None
 
+    tournament_id: Optional[str] = None
+    round_index: Optional[int] = None
+    round_name: Optional[str] = None
+    bracket_order: Optional[int] = None
+    next_match_id: Optional[str] = None
+    next_match_slot: Optional[str] = None
+
 
 # --- Score/Timer ---
 
@@ -113,3 +120,38 @@ class OverlayData(BaseModel):
     match: MatchResponse
     overlay_config: OverlayConfig
     player_stats: list[PlayerStatsResponse]
+
+# --- Tournament Bracket ---
+
+class BracketTeamResponse(BaseModel):
+    id: str
+    name: str
+    seed: int
+
+
+class BracketMatchResponse(BaseModel):
+    id: str
+    round_index: int
+    round_name: str
+    bracket_order: int
+
+    home_team: str
+    away_team: str
+    home_score: int
+    away_score: int
+
+    status: str
+    winner_team: Optional[str] = None
+
+
+class BracketRoundResponse(BaseModel):
+    round_index: int
+    round_name: str
+    matches: list[BracketMatchResponse]
+
+
+class TournamentBracketResponse(BaseModel):
+    tournament_id: str
+    tournament_title: str
+    teams: list[BracketTeamResponse]
+    rounds: list[BracketRoundResponse]
