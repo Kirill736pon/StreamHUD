@@ -64,16 +64,21 @@
 .match-list-content {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 36px;
 }
 
 .match-column {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  align-self: start;
   gap: 16px;
 }
 
 .match-column-title {
+  height: 54px;
   min-height: 54px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -153,7 +158,8 @@
 .match-teams span {
   color: #0fdcff;
   font-weight: 900;
-  text-transform: uppercase;
+  font-size: 13px;
+  text-transform: lowercase;
 }
 
 .match-card-orange .match-teams span {
