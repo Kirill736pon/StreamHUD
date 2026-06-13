@@ -1,5 +1,11 @@
 import { Link, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
 import { matches, tournaments } from "../data/mockData";
+import {
+  getTournamentBracketRequest,
+  type TournamentBracketData,
+} from "../api/client";
+import TournamentBracket from "../components/TournamentBracket";
 import "./MatchList.css";
 
 function getStatusLabel(status: string) {
@@ -31,6 +37,36 @@ function MatchList() {
   const rightMatches = tournamentMatches.filter(
     (match) => match.column === "right"
   );
+    const [bracketData, setBracketData] = useState<TournamentBracketData | null>(
+    null
+  );
+  const [bracketError, setBracketError] = useState("");
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    async function loadBracket() {
+      try {
+        const data = await getTournamentBracketRequest(tournament.id);
+
+        if (!isCancelled) {
+          setBracketData(data);
+          setBracketError("");
+        }
+      } catch {
+        if (!isCancelled) {
+          setBracketData(null);
+          setBracketError("Турнирная сетка пока недоступна");
+        }
+      }
+    }
+
+    loadBracket();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [tournament.id]);
 
   return (
     <main className="match-list-page">
@@ -126,6 +162,13 @@ function MatchList() {
             </div>
           </div>
         </section>
+                {bracketData && <TournamentBracket data={bracketData} />}
+
+        {!bracketData && bracketError && (
+          <section className="bracket-empty-state">
+            <p>{bracketError}</p>
+          </section>
+        )}
       </section>
     </main>
   );
