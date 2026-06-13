@@ -367,3 +367,43 @@
     font-size: 24px;
   }
 }
+
+/* Center 4-team bracket layout */
+
+.bracket-board-4 {
+  min-width: 760px;
+  width: 760px;
+  height: 340px;
+  margin: 0 auto;
+}
+
+/* 4-team nodes */
+.node-4-sf-left {
+  left: 40px;
+  top: 102px;
+}
+
+.node-4-final {
+  left: 270px;
+  top: 102px;
+}
+
+.node-4-sf-right {
+  left: 500px;
+  top: 102px;
+}
+
+/* 4-team connector lines */
+.line-4-left-final {
+  left: 260px;
+  top: 170px;
+  width: 10px;
+  height: 2px;
+}
+
+.line-4-right-final {
+  left: 490px;
+  top: 170px;
+  width: 10px;
+  height: 2px;
+}
