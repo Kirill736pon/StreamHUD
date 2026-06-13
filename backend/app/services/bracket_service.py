@@ -349,19 +349,6 @@ def _select_template_id(team_count: int) -> str:
 
 
 def _build_match_id(tournament_id: str, template_id: str, slot_key: str) -> str:
-    legacy_innopolis_ids = {
-        "qf1": "match-1",
-        "qf2": "match-2",
-        "qf3": "match-3",
-        "qf4": "match-4",
-        "sf1": "match-5",
-        "sf2": "match-6",
-        "final": "match-7",
-    }
-
-    if tournament_id == "innopolis-cup-2026" and template_id == SINGLE_ELIMINATION_8_TEMPLATE_ID:
-        return legacy_innopolis_ids[slot_key]
-
     return f"{tournament_id}-{slot_key}"
 
 
@@ -481,6 +468,7 @@ async def build_tournament_bracket_response(
                 away_score=match.away_score,
                 status=match.status,
                 winner_team=winner_team,
+                start_time=match.start_time,
             )
         )
 

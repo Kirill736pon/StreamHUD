@@ -15,6 +15,29 @@ class LoginResponse(BaseModel):
     username: Optional[str] = None
     message: Optional[str] = None
 
+ # --- Tournament ---
+
+class TournamentCreate(BaseModel):
+    title: str
+    team_names: list[str]
+    sport: str = "football"
+    season: str = "Season 2025/2026"
+    stage: str = "Draft"
+    status: str = "draft"
+    date_range: str = ""
+
+
+class TournamentResponse(BaseModel):
+    id: str
+    title: str
+    sport: str
+    season: str
+    stage: str
+    status: str
+    date_range: str
+    teams_count: int
+    matches_count: int   
+
 
 # --- Match ---
 
@@ -143,6 +166,7 @@ class BracketMatchResponse(BaseModel):
 
     status: str
     winner_team: Optional[str] = None
+    start_time: Optional[datetime] = None
 
 
 class BracketRoundResponse(BaseModel):
