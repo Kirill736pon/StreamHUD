@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import {
   createTournamentRequest,
+  deleteTournamentRequest,
   getTournamentsRequest,
   type BackendTournament,
 } from "../api/client";
@@ -31,6 +32,9 @@ const DEFAULT_FORM_STATE: TournamentFormState = {
 function getStatusLabel(status: string) {
   if (status === "active") return "Active";
   if (status === "completed") return "Completed";
+  if (status === "live") return "Live";
+  if (status === "upcoming") return "Upcoming";
+  if (status === "finished") return "Finished";
   return "Draft";
 }
 
@@ -59,6 +63,9 @@ function Dashboard() {
     useState<TournamentFormState>(DEFAULT_FORM_STATE);
   const [formError, setFormError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [deletingTournamentId, setDeletingTournamentId] = useState<
+    string | null
+  >(null);
 
   const teamNames = useMemo(
     () => parseTeamNames(formState.teamsText),
@@ -144,6 +151,30 @@ function Dashboard() {
       );
     } finally {
       setIsSubmitting(false);
+    }
+  }
+
+  async function handleDeleteTournament(tournament: BackendTournament) {
+    const confirmed = window.confirm(
+      `Удалить турнир "${tournament.title}"? Это удалит его команды, матчи и сетку.`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setDeletingTournamentId(tournament.id);
+
+      await deleteTournamentRequest(tournament.id);
+
+      setTournaments((currentTournaments) =>
+        currentTournaments.filter((item) => item.id !== tournament.id)
+      );
+    } catch {
+      alert("Не удалось удалить турнир");
+    } finally {
+      setDeletingTournamentId(null);
     }
   }
 
@@ -284,6 +315,17 @@ function Dashboard() {
                   <Link to="/overlay-preview" className="secondary-link">
                     Оверлей
                   </Link>
+
+                  <button
+                    type="button"
+                    className="danger-link"
+                    onClick={() => handleDeleteTournament(tournament)}
+                    disabled={deletingTournamentId === tournament.id}
+                  >
+                    {deletingTournamentId === tournament.id
+                      ? "Удаляем..."
+                      : "Удалить"}
+                  </button>
                 </div>
               </article>
             ))}

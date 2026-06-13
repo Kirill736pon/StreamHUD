@@ -340,14 +340,18 @@
 
 .tournament-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
 .primary-link,
-.secondary-link {
+.secondary-link,
+.danger-link {
   flex: 1;
+  min-width: 120px;
   display: flex;
   justify-content: center;
+  align-items: center;
   border-radius: 14px;
   padding: 13px 14px;
   font-size: 14px;
@@ -371,6 +375,23 @@
 
 .secondary-link:hover {
   background: rgba(255, 255, 255, 0.12);
+}
+
+.danger-link {
+  border: none;
+  cursor: pointer;
+  background: rgba(255, 80, 80, 0.1);
+  color: #ff9b9b;
+  font-family: inherit;
+}
+
+.danger-link:hover {
+  background: rgba(255, 80, 80, 0.18);
+}
+
+.danger-link:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .modal-backdrop {

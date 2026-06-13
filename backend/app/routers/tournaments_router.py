@@ -2,12 +2,12 @@ import re
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.models import TournamentCreate, TournamentResponse
-from app.models_db import Match, Team, Tournament
+from app.models_db import Match, PlayerStats, Team, Tournament, TournamentBracket
 
 
 router = APIRouter(prefix="/api/tournaments", tags=["tournaments"])
@@ -178,3 +178,36 @@ async def create_tournament(data: TournamentCreate, db: AsyncSession = Depends(g
         teams_count=len(team_names),
         matches_count=0,
     )
+@router.delete("/{tournament_id}", status_code=204)
+async def delete_tournament(tournament_id: str, db: AsyncSession = Depends(get_db)):
+    tournament = await db.get(Tournament, tournament_id)
+
+    if not tournament:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+
+    match_ids_result = await db.execute(
+        select(Match.id).where(Match.tournament_id == tournament_id)
+    )
+    match_ids = list(match_ids_result.scalars().all())
+
+    if match_ids:
+        await db.execute(
+            delete(PlayerStats).where(PlayerStats.match_id.in_(match_ids))
+        )
+
+        await db.execute(
+            delete(Match).where(Match.id.in_(match_ids))
+        )
+
+    await db.execute(
+        delete(TournamentBracket).where(TournamentBracket.tournament_id == tournament_id)
+    )
+
+    await db.execute(
+        delete(Team).where(Team.tournament_id == tournament_id)
+    )
+
+    await db.delete(tournament)
+    await db.commit()
+
+    return None

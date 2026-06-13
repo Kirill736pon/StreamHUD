@@ -116,6 +116,12 @@ export function createTournamentRequest(payload: TournamentCreatePayload) {
   });
 }
 
+export function deleteTournamentRequest(tournamentId: string) {
+  return request<void>(`/api/tournaments/${tournamentId}`, {
+    method: "DELETE",
+  });
+}
+
 export function logoutRequest() {
   return request<{ success: boolean }>("/api/auth/logout", {
     method: "POST",
