@@ -1,10 +1,151 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { tournaments } from "../data/mockData";
+import {
+  createTournamentRequest,
+  getTournamentsRequest,
+  type BackendTournament,
+} from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import "./Dashboard.css";
 
+type TournamentFormState = {
+  title: string;
+  sport: string;
+  season: string;
+  stage: string;
+  status: "draft" | "active" | "completed";
+  dateRange: string;
+  teamsText: string;
+};
+
+const DEFAULT_FORM_STATE: TournamentFormState = {
+  title: "",
+  sport: "football",
+  season: "Season 2025/2026",
+  stage: "Draft",
+  status: "draft",
+  dateRange: "",
+  teamsText: "",
+};
+
+function getStatusLabel(status: string) {
+  if (status === "active") return "Active";
+  if (status === "completed") return "Completed";
+  return "Draft";
+}
+
+function getTournamentAccent(index: number) {
+  const accents = ["cyan", "orange", "green"] as const;
+  return accents[index % accents.length];
+}
+
+function parseTeamNames(teamsText: string) {
+  return teamsText
+    .split("\n")
+    .map((teamName) => teamName.trim())
+    .filter(Boolean);
+}
+
 function Dashboard() {
   const { username, logout } = useAuth();
+
+  const [tournaments, setTournaments] = useState<BackendTournament[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [formState, setFormState] =
+    useState<TournamentFormState>(DEFAULT_FORM_STATE);
+  const [formError, setFormError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const teamNames = useMemo(
+    () => parseTeamNames(formState.teamsText),
+    [formState.teamsText]
+  );
+
+  const visibleTournaments = useMemo(() => {
+    const normalizedQuery = searchQuery.trim().toLowerCase();
+
+    if (!normalizedQuery) {
+      return tournaments;
+    }
+
+    return tournaments.filter((tournament) =>
+      [tournament.title, tournament.sport, tournament.season, tournament.stage]
+        .join(" ")
+        .toLowerCase()
+        .includes(normalizedQuery)
+    );
+  }, [searchQuery, tournaments]);
+
+  async function loadTournaments() {
+    try {
+      setIsLoading(true);
+
+      const data = await getTournamentsRequest();
+
+      setTournaments(data);
+      setLoadError("");
+    } catch {
+      setLoadError("Не удалось загрузить турниры с backend");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadTournaments();
+  }, []);
+
+  async function handleCreateTournament(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!formState.title.trim()) {
+      setFormError("Введите название турнира");
+      return;
+    }
+
+    if (teamNames.length < 2) {
+      setFormError("Добавьте минимум 2 команды. Каждая команда - с новой строки");
+      return;
+    }
+
+    if (teamNames.length > 8) {
+      setFormError("Пока MVP поддерживает максимум 8 команд");
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      setFormError("");
+
+      const createdTournament = await createTournamentRequest({
+        title: formState.title.trim(),
+        sport: formState.sport.trim() || "football",
+        season: formState.season.trim() || "Season 2025/2026",
+        stage: formState.stage.trim() || "Draft",
+        status: formState.status,
+        date_range: formState.dateRange.trim(),
+        team_names: teamNames,
+      });
+
+      setTournaments((currentTournaments) => [
+        ...currentTournaments,
+        createdTournament,
+      ]);
+
+      setFormState(DEFAULT_FORM_STATE);
+      setIsCreateModalOpen(false);
+    } catch (error) {
+      setFormError(
+        error instanceof Error ? error.message : "Не удалось создать турнир"
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   return (
     <main className="dashboard-page">
@@ -29,84 +170,286 @@ function Dashboard() {
         <section className="dashboard-tools">
           <div className="search-box">
             <span>🔎</span>
-            <input placeholder="Найти турнир" />
+            <input
+              placeholder="Найти турнир"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+            />
           </div>
 
           <div className="dashboard-filters">
             <button type="button" className="filter-button active">
               Все
             </button>
+
             <button type="button" className="filter-button">
-              Live
+              Draft
             </button>
+
             <button type="button" className="filter-button">
-              Upcoming
+              Active
             </button>
-            <button type="button" className="create-button">
+
+            <button
+              type="button"
+              className="create-button"
+              onClick={() => setIsCreateModalOpen(true)}
+            >
               + Создать турнир
             </button>
           </div>
         </section>
 
-        <section className="tournament-grid">
-          {tournaments.map((tournament) => (
-            <article
-              key={tournament.id}
-              className={`tournament-card tournament-card-${tournament.accent}`}
+        {isLoading && <p className="dashboard-state">Загружаем турниры...</p>}
+
+        {!isLoading && loadError && (
+          <p className="dashboard-state dashboard-state-error">{loadError}</p>
+        )}
+
+        {!isLoading && !loadError && visibleTournaments.length === 0 && (
+          <section className="dashboard-empty-state">
+            <h2>Турниров пока нет</h2>
+            <p>
+              Создайте первый турнир, добавьте команды, и система автоматически
+              подготовит сетку.
+            </p>
+
+            <button
+              type="button"
+              className="create-button"
+              onClick={() => setIsCreateModalOpen(true)}
             >
-              <div className="tournament-card-header">
-                <div>
-                  <p className="tournament-sport">{tournament.sport}</p>
-                  <h2>{tournament.title}</h2>
+              + Создать турнир
+            </button>
+          </section>
+        )}
+
+        {!isLoading && !loadError && visibleTournaments.length > 0 && (
+          <section className="tournament-grid">
+            {visibleTournaments.map((tournament, index) => (
+              <article
+                key={tournament.id}
+                className={`tournament-card tournament-card-${getTournamentAccent(
+                  index
+                )}`}
+              >
+                <div className="tournament-card-header">
+                  <div>
+                    <p className="tournament-sport">{tournament.sport}</p>
+                    <h2>{tournament.title}</h2>
+                  </div>
+
+                  <span className={`status-badge status-${tournament.status}`}>
+                    {getStatusLabel(tournament.status)}
+                  </span>
                 </div>
 
-                <span className={`status-badge status-${tournament.status.toLowerCase()}`}>
-                  {tournament.status}
-                </span>
-              </div>
+                <div className="tournament-info">
+                  <div>
+                    <span>Сезон</span>
+                    <strong>{tournament.season}</strong>
+                  </div>
 
-              <div className="tournament-info">
-                <div>
-                  <span>Сезон</span>
-                  <strong>{tournament.season}</strong>
+                  <div>
+                    <span>Стадия</span>
+                    <strong>{tournament.stage}</strong>
+                  </div>
+
+                  <div>
+                    <span>Даты</span>
+                    <strong>{tournament.date_range || "Не указаны"}</strong>
+                  </div>
                 </div>
 
-                <div>
-                  <span>Стадия</span>
-                  <strong>{tournament.stage}</strong>
+                <div className="tournament-stats">
+                  <div>
+                    <strong>{tournament.teams_count}</strong>
+                    <span>команд</span>
+                  </div>
+
+                  <div>
+                    <strong>{tournament.matches_count}</strong>
+                    <span>матчей</span>
+                  </div>
                 </div>
 
-                <div>
-                  <span>Даты</span>
-                  <strong>{tournament.dateRange}</strong>
+                <div className="tournament-actions">
+                  <Link
+                    to={`/tournaments/${tournament.id}/matches`}
+                    className="primary-link"
+                  >
+                    Открыть матчи
+                  </Link>
+
+                  <Link to="/overlay-preview" className="secondary-link">
+                    Оверлей
+                  </Link>
                 </div>
-              </div>
-
-              <div className="tournament-stats">
-                <div>
-                  <strong>{tournament.teamsCount}</strong>
-                  <span>команд</span>
-                </div>
-
-                <div>
-                  <strong>{tournament.matchesCount}</strong>
-                  <span>матчей</span>
-                </div>
-              </div>
-
-              <div className="tournament-actions">
-                <Link to={`/tournaments/${tournament.id}/matches`} className="primary-link">
-                  Открыть матчи
-                </Link>
-
-                <Link to="/overlay-preview" className="secondary-link">
-                  Оверлей
-                </Link>
-              </div>
-            </article>
-          ))}
-        </section>
+              </article>
+            ))}
+          </section>
+        )}
       </section>
+
+      {isCreateModalOpen && (
+        <div className="modal-backdrop" role="presentation">
+          <section
+            className="create-tournament-modal"
+            aria-label="Создание турнира"
+          >
+            <div className="modal-header">
+              <div>
+                <p className="dashboard-kicker">New tournament</p>
+                <h2>Создать турнир</h2>
+              </div>
+
+              <button
+                type="button"
+                className="modal-close"
+                onClick={() => setIsCreateModalOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+
+            <form
+              className="create-tournament-form"
+              onSubmit={handleCreateTournament}
+            >
+              <label>
+                Название турнира
+                <input
+                  value={formState.title}
+                  onChange={(event) =>
+                    setFormState((currentState) => ({
+                      ...currentState,
+                      title: event.target.value,
+                    }))
+                  }
+                  placeholder="Например, Winter Football Cup"
+                />
+              </label>
+
+              <div className="form-row">
+                <label>
+                  Вид спорта
+                  <input
+                    value={formState.sport}
+                    onChange={(event) =>
+                      setFormState((currentState) => ({
+                        ...currentState,
+                        sport: event.target.value,
+                      }))
+                    }
+                    placeholder="football"
+                  />
+                </label>
+
+                <label>
+                  Статус
+                  <select
+                    value={formState.status}
+                    onChange={(event) =>
+                      setFormState((currentState) => ({
+                        ...currentState,
+                        status: event.target
+                          .value as TournamentFormState["status"],
+                      }))
+                    }
+                  >
+                    <option value="draft">Draft</option>
+                    <option value="active">Active</option>
+                    <option value="completed">Completed</option>
+                  </select>
+                </label>
+              </div>
+
+              <div className="form-row">
+                <label>
+                  Сезон
+                  <input
+                    value={formState.season}
+                    onChange={(event) =>
+                      setFormState((currentState) => ({
+                        ...currentState,
+                        season: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+
+                <label>
+                  Стадия
+                  <input
+                    value={formState.stage}
+                    onChange={(event) =>
+                      setFormState((currentState) => ({
+                        ...currentState,
+                        stage: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+              </div>
+
+              <label>
+                Даты турнира
+                <input
+                  value={formState.dateRange}
+                  onChange={(event) =>
+                    setFormState((currentState) => ({
+                      ...currentState,
+                      dateRange: event.target.value,
+                    }))
+                  }
+                  placeholder="Например, 12 июня - 20 июня"
+                />
+              </label>
+
+              <label>
+                Команды турнира
+                <textarea
+                  value={formState.teamsText}
+                  onChange={(event) =>
+                    setFormState((currentState) => ({
+                      ...currentState,
+                      teamsText: event.target.value,
+                    }))
+                  }
+                  rows={8}
+                  placeholder={
+                    "Innopolis Falcons\nKFU Wolves\nIT Tigers\nKazan Lions"
+                  }
+                />
+              </label>
+
+              <p className="team-counter">
+                Команд: {teamNames.length}. MVP поддерживает от 2 до 8 команд.
+              </p>
+
+              {formError && <p className="form-error">{formError}</p>}
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="secondary-modal-button"
+                  onClick={() => setIsCreateModalOpen(false)}
+                >
+                  Отмена
+                </button>
+
+                <button
+                  type="submit"
+                  className="create-button"
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? "Создаём..." : "Создать турнир"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </main>
   );
 }

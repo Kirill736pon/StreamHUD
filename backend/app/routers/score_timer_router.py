@@ -21,6 +21,13 @@ def _match_to_response(m: Match) -> MatchResponse:
         sport=m.sport,
         created_at=m.created_at,
         start_time=m.start_time,
+        tournament_id=m.tournament_id,
+        bracket_id=m.bracket_id,
+        round_index=m.round_index,
+        round_name=m.round_name,
+        bracket_order=m.bracket_order,
+        next_match_id=m.next_match_id,
+        next_match_slot=m.next_match_slot,
     )
 
 

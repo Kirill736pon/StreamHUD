@@ -28,6 +28,28 @@ export type LoginResponse = {
   message?: string;
 };
 
+export type BackendTournament = {
+  id: string;
+  title: string;
+  sport: string;
+  season: string;
+  stage: string;
+  status: "draft" | "active" | "completed" | string;
+  date_range: string;
+  teams_count: number;
+  matches_count: number;
+};
+
+export type TournamentCreatePayload = {
+  title: string;
+  team_names: string[];
+  sport: string;
+  season: string;
+  stage: string;
+  status: "draft" | "active" | "completed";
+  date_range?: string;
+};
+
 export type BackendMatch = {
   id: string;
   home_team: string;
@@ -39,6 +61,13 @@ export type BackendMatch = {
   sport: string;
   created_at: string;
   start_time?: string | null;
+  tournament_id?: string | null;
+  bracket_id?: string | null;
+  round_index?: number | null;
+  round_name?: string | null;
+  bracket_order?: number | null;
+  next_match_id?: string | null;
+  next_match_slot?: string | null;
 };
 
 export type BackendPlayerStats = {
@@ -69,6 +98,21 @@ export function loginRequest(username: string, password: string) {
   return request<LoginResponse>("/api/auth/login", {
     method: "POST",
     body: JSON.stringify({ username, password }),
+  });
+}
+
+export function getTournamentsRequest() {
+  return request<BackendTournament[]>("/api/tournaments");
+}
+
+export function getTournamentRequest(tournamentId: string) {
+  return request<BackendTournament>(`/api/tournaments/${tournamentId}`);
+}
+
+export function createTournamentRequest(payload: TournamentCreatePayload) {
+  return request<BackendTournament>("/api/tournaments", {
+    method: "POST",
+    body: JSON.stringify(payload),
   });
 }
 
@@ -138,6 +182,7 @@ export type BracketMatch = {
   away_score: number;
   status: string;
   winner_team?: string | null;
+  start_time?: string | null;
 };
 
 export type BracketRound = {
