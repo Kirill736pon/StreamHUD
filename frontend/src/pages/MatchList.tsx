@@ -15,6 +15,16 @@ function getStatusLabel(status: string) {
   return "Запланирован";
 }
 
+function getRoundLabel(roundName: string) {
+  const normalizedRoundName = roundName.toLowerCase();
+
+  if (normalizedRoundName.includes("quarter")) return "Четвертьфинал";
+  if (normalizedRoundName.includes("semi")) return "Полуфинал";
+  if (normalizedRoundName.includes("final")) return "Финал";
+
+  return roundName;
+}
+
 function formatDate(value?: string | null) {
   if (!value) return "Дата";
 
@@ -37,11 +47,11 @@ function MatchCard({ match }: { match: BracketMatch }) {
   return (
     <article className="match-card match-card-cyan">
       <div className="match-card-left">
-        <p className="match-stage">{match.round_name}</p>
+        <p className="match-stage">{getRoundLabel(match.round_name)}</p>
 
         <div className="match-teams">
           <strong>{match.home_team}</strong>
-          <span>vs</span>
+          <span>против</span>
           <strong>{match.away_team}</strong>
         </div>
       </div>
@@ -123,11 +133,11 @@ function MatchList() {
       <section className="match-list-shell">
         <header className="match-list-header">
           <div>
-            <p className="match-list-kicker">StreamHUD Admin</p>
+            <p className="match-list-kicker">Админ-панель StreamHUD</p>
             <h1>Матчи турнира</h1>
             <p className="match-list-subtitle">
               {bracketData
-                ? `${bracketData.tournament_title} / ${bracketData.teams.length} команд / ${bracketData.template_id}`
+                ? `${bracketData.tournament_title} / ${bracketData.teams.length} команд`
                 : "Загрузка турнира..."}
             </p>
           </div>
@@ -138,9 +148,7 @@ function MatchList() {
         </header>
 
         {isLoading && (
-          <section className="bracket-empty-state">
-            Загружаем матчи...
-          </section>
+          <section className="bracket-empty-state">Загружаем матчи...</section>
         )}
 
         {!isLoading && bracketError && (
@@ -154,7 +162,6 @@ function MatchList() {
             <section className="match-list-content">
               <div className="match-column match-column-cyan">
                 <div className="match-column-title">
-                  <span>📅</span>
                   <h2>Первый раунд</h2>
                 </div>
 
@@ -167,7 +174,6 @@ function MatchList() {
 
               <div className="match-column match-column-orange">
                 <div className="match-column-title">
-                  <span>✅</span>
                   <h2>Следующие этапы</h2>
                 </div>
 

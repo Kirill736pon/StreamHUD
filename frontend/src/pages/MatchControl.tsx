@@ -19,17 +19,27 @@ function createPlayers(prefix: string): Player[] {
   }));
 }
 
+function getRoundLabel(roundName: string) {
+  const normalizedRoundName = roundName.toLowerCase();
+
+  if (normalizedRoundName.includes("quarter")) return "Четвертьфинал";
+  if (normalizedRoundName.includes("semi")) return "Полуфинал";
+  if (normalizedRoundName.includes("final")) return "Финал";
+
+  return roundName;
+}
+
 function MatchControl() {
   const { matchId } = useParams();
 
   const apiMatchId = matchId || "";
 
-  const [homeTeam, setHomeTeam] = useState("Home team");
-  const [awayTeam, setAwayTeam] = useState("Away team");
+  const [homeTeam, setHomeTeam] = useState("Команда 1");
+  const [awayTeam, setAwayTeam] = useState("Команда 2");
   const [scoreA, setScoreA] = useState(0);
   const [scoreB, setScoreB] = useState(0);
   const [tournamentId, setTournamentId] = useState<string | null>(null);
-  const [roundName, setRoundName] = useState("Match");
+  const [roundName, setRoundName] = useState("Матч");
   const [backendMessage, setBackendMessage] = useState("");
 
   const [teamAPlayers, setTeamAPlayers] = useState<Player[]>(
@@ -58,11 +68,11 @@ function MatchControl() {
         setScoreA(backendMatch.home_score);
         setScoreB(backendMatch.away_score);
         setTournamentId(backendMatch.tournament_id || null);
-        setRoundName(backendMatch.round_name || "Match");
+        setRoundName(getRoundLabel(backendMatch.round_name || "Матч"));
         setBackendMessage("");
       } catch {
         if (!isCancelled) {
-          setBackendMessage("Backend недоступен или матч не найден.");
+          setBackendMessage("Сервер недоступен или матч не найден.");
         }
       }
     }
@@ -84,9 +94,9 @@ function MatchControl() {
 
     try {
       await updateScoreRequest(apiMatchId, nextScoreA, nextScoreB);
-      setBackendMessage("Счёт сохранён на backend");
+      setBackendMessage("Счёт сохранён на сервере");
     } catch {
-      setBackendMessage("Счёт изменён на фронте, но не сохранился на backend");
+      setBackendMessage("Счёт изменён на странице, но не сохранился на сервере");
     }
   };
 
@@ -199,7 +209,7 @@ function MatchControl() {
       <section className="teams-grid">
         <article className="team-panel team-panel-a">
           <div className="team-panel-title">
-            <h3>Команда A - Состав</h3>
+            <h3>Команда А - Состав</h3>
           </div>
 
           <div className="players-list">
@@ -258,7 +268,7 @@ function MatchControl() {
 
       <section className="match-control-footer">
         <button type="button" className="save-button" onClick={handleSave}>
-          💾 Сохранить изменения
+           Сохранить изменения
         </button>
 
         <Link to={`/overlay-preview/${apiMatchId}`} className="overlay-link">
@@ -267,8 +277,6 @@ function MatchControl() {
       </section>
 
       {savedMessage && <p className="saved-message">{savedMessage}</p>}
-
-      <p className="style-label">Ice & Fire Style | v1.0</p>
     </main>
   );
 }
