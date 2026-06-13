@@ -96,7 +96,7 @@ StreamHud/
 
 The project requires two running services:
 
-* backend on port `8002`;
+* backend on port `8000`;
 * frontend on port `5173`.
 
 ### 1. Clone the repository
@@ -131,13 +131,13 @@ python -m pip install -r requirements.txt
 Run backend:
 
 ```bash
-python -m uvicorn app.main:app --reload --port 8002
+python -m uvicorn app.main:app --reload --port 8000
 ```
 
 Backend health check:
 
 ```text
-http://127.0.0.1:8002/api/health
+http://127.0.0.1:8000/api/health
 ```
 
 Expected response:
@@ -149,7 +149,7 @@ Expected response:
 Swagger UI:
 
 ```text
-http://127.0.0.1:8002/docs
+http://127.0.0.1:8000/docs
 ```
 
 ## Frontend setup
@@ -169,7 +169,7 @@ cp .env.example .env.local
 The file `frontend/.env.local` should contain:
 
 ```env
-VITE_API_URL=http://127.0.0.1:8002
+VITE_API_URL=http://127.0.0.1:8000
 ```
 
 Install dependencies:
