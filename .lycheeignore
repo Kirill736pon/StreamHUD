@@ -1,0 +1,8 @@
+# Local development URLs. They are checked manually during smoke testing.
+^http://localhost.*
+^http://127\.0\.0\.1.*
+^http://10\.93\.26\.177.*
+
+# University GitLab may require VPN/authentication depending on environment.
+^https://gitlab\.pg\.innopolis\.university/.*
+^git@gitlab\.pg\.innopolis\.university:.*

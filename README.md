@@ -96,7 +96,7 @@ StreamHud/
 
 The project requires two running services:
 
-* backend on port `8002`;
+* backend on port `8000`;
 * frontend on port `5173`.
 
 ### 1. Clone the repository

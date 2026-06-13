@@ -1,0 +1,13 @@
+stages:
+  - test
+
+lychee:
+  stage: test
+  image:
+    name: lycheeverse/lychee:latest
+    entrypoint: [""]
+  script:
+    - lychee --verbose --no-progress './**/*.md'
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'

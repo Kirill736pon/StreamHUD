@@ -1,35 +1,68 @@
-node_modules
-dist
+# Dependencies
+node_modules/
+frontend/node_modules/
+
+# Frontend build and cache
+frontend/dist/
+frontend/build/
+frontend/.vite/
+dist/
+build/
+coverage/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+backend/venv/
+backend/.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local databases and generated runtime data
+backend/data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Environment and secrets
 .env
-.env.local
-.DS_Store
-.idea
-.vscode
-__pycache__
-*.pyc
-venv
+.env.*
+!.env.example
+!.env.*.example
+frontend/.env
+frontend/.env.local
+backend/.env
+backend/.env.local
 
 # Logs
-logs
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
-
-# Editor directories and files
+# OS and editor files
+.DS_Store
+.idea/
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+
+# Large/private artifacts
+*.mp4
+*.mov
+*.mkv
+*.zip
+*.tar
+*.tar.gz
+recordings/
+private/
