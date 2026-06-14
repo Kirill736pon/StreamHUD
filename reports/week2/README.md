@@ -38,7 +38,6 @@ StreamHUD is a web-based platform for managing local tournaments and preparing b
 ### Customer review
 
 * [Customer meeting transcript](customer-meeting-transcript.md)
-* [Customer meeting notes](customer-meeting-notes.md)
 * [Customer meeting summary](customer-meeting-summary.md)
 
 ### Weekly analysis and LLM usage
