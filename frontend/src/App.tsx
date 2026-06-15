@@ -10,19 +10,21 @@ import ProtectedRoute from "./components/ProtectedRoute";
 function App() {
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
+  <Route path="/login" element={<Login />} />
 
-      <Route element={<ProtectedRoute />}>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/tournaments/:tournamentId/matches" element={<MatchList />} />
-        <Route path="/match-control/:matchId" element={<MatchControl />} />
-        <Route path="/overlay-preview" element={<OverlayPreview />} />
-        <Route path="/overlay-preview/:matchId" element={<OverlayPreview />} />
-        <Route path="/players/:playerId" element={<PlayerProfile />} />
-      </Route>
+  {/* Чистый HUD для OBS */}
+  <Route path="/overlay/:matchId" element={<OverlayPreview />} />
 
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+  <Route element={<ProtectedRoute />}>
+    <Route path="/" element={<Dashboard />} />
+    <Route path="/tournaments/:tournamentId/matches" element={<MatchList />} />
+    <Route path="/match-control/:matchId" element={<MatchControl />} />
+    <Route path="/overlay-preview/:matchId" element={<OverlayPreview />} />
+    <Route path="/players/:playerId" element={<PlayerProfile />} />
+  </Route>
+
+  <Route path="*" element={<Navigate to="/" replace />} />
+</Routes>
   );
 }
 
