@@ -1,10 +1,81 @@
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { getOverlayRequest, type OverlayData } from "../api/client";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
+import {
+  getOverlayRequest,
+  type BackendMatch,
+  type BackendPlayerStats,
+  type OverlayData,
+} from "../api/client";
+import "./OverlayPreview.css";
 
-function formatTimer(totalSeconds: number) {
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
+type HudTheme = "red" | "blue" | "gold";
+
+type HudOverlaySettings = {
+  homeCameraUrl: string;
+  awayCameraUrl: string;
+  theme: HudTheme;
+};
+
+type HudPlayer = {
+  id: string;
+  nickname: string;
+  realName: string;
+  team: string;
+  role: string;
+  hero: string;
+  kills: number;
+  deaths: number;
+  assists: number;
+  netWorth: number;
+  lastHits: number;
+  cameraUrl?: string;
+};
+
+const DEFAULT_SETTINGS: HudOverlaySettings = {
+  homeCameraUrl: "",
+  awayCameraUrl: "",
+  theme: "red",
+};
+
+const FALLBACK_MATCH: BackendMatch = {
+  id: "match-1",
+  home_team: "Innopolis Falcons",
+  away_team: "KFU Wolves",
+  home_score: 0,
+  away_score: 0,
+  status: "live",
+  timer_seconds: 2700,
+  sport: "dota2",
+  created_at: new Date().toISOString(),
+};
+
+function getHudSettingsStorageKey(matchId: string) {
+  return `streamhud-hud-settings-${matchId || "match-1"}`;
+}
+
+function readHudSettings(matchId: string): HudOverlaySettings {
+  try {
+    const rawSettings = window.localStorage.getItem(
+      getHudSettingsStorageKey(matchId)
+    );
+
+    if (!rawSettings) {
+      return DEFAULT_SETTINGS;
+    }
+
+    return {
+      ...DEFAULT_SETTINGS,
+      ...JSON.parse(rawSettings),
+    };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+function formatTimer(totalSeconds?: number) {
+  const safeSeconds = Math.max(0, totalSeconds ?? 0);
+  const minutes = Math.floor(safeSeconds / 60);
+  const seconds = safeSeconds % 60;
 
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(
     2,
@@ -12,11 +83,327 @@ function formatTimer(totalSeconds: number) {
   )}`;
 }
 
+function formatNetWorth(value: number) {
+  if (value >= 1000) {
+    return `${(value / 1000).toFixed(1)}k`;
+  }
+
+  return String(value);
+}
+
+function getInitials(teamName: string) {
+  return (
+    teamName
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((word) => word[0]?.toUpperCase())
+      .join("") || "TH"
+  );
+}
+
+function mapStatsToHudPlayer(
+  player: BackendPlayerStats,
+  index: number,
+  teamName: string,
+  cameraUrl?: string
+): HudPlayer {
+  const heroes = ["Invoker", "Mars", "Crystal Maiden", "Juggernaut", "Rubick"];
+  const roles = ["Mid", "Offlane", "Support", "Carry", "Roam"];
+
+  return {
+    id: player.id,
+    nickname: player.player_name,
+    realName: player.player_name,
+    team: teamName,
+    role: roles[index % roles.length],
+    hero: heroes[index % heroes.length],
+    kills: player.goals,
+    deaths: Math.max(0, player.red_cards),
+    assists: player.assists,
+    netWorth: 4200 + player.shots * 450 + index * 380,
+    lastHits: 24 + player.shots_on_target * 4 + index * 5,
+    cameraUrl,
+  };
+}
+
+function createFallbackPlayers(
+  match: BackendMatch,
+  settings: HudOverlaySettings
+) {
+  const radiantPlayers: HudPlayer[] = [
+    {
+      id: "radiant-1",
+      nickname: "Apex",
+      realName: "Алексей Морозов",
+      team: match.home_team,
+      role: "Mid",
+      hero: "Invoker",
+      kills: 14,
+      deaths: 0,
+      assists: 2,
+      netWorth: 10400,
+      lastHits: 126,
+      cameraUrl: settings.homeCameraUrl,
+    },
+    {
+      id: "radiant-2",
+      nickname: "Mars",
+      realName: "Илья Соколов",
+      team: match.home_team,
+      role: "Offlane",
+      hero: "Mars",
+      kills: 0,
+      deaths: 0,
+      assists: 1,
+      netWorth: 7200,
+      lastHits: 82,
+    },
+    {
+      id: "radiant-3",
+      nickname: "Falcon",
+      realName: "Support Player",
+      team: match.home_team,
+      role: "Support",
+      hero: "Crystal Maiden",
+      kills: 1,
+      deaths: 3,
+      assists: 12,
+      netWorth: 5200,
+      lastHits: 22,
+    },
+    {
+      id: "radiant-4",
+      nickname: "CoreOne",
+      realName: "Carry Player",
+      team: match.home_team,
+      role: "Carry",
+      hero: "Juggernaut",
+      kills: 7,
+      deaths: 2,
+      assists: 4,
+      netWorth: 12800,
+      lastHits: 164,
+    },
+    {
+      id: "radiant-5",
+      nickname: "Rubick",
+      realName: "Roam Player",
+      team: match.home_team,
+      role: "Roam",
+      hero: "Rubick",
+      kills: 2,
+      deaths: 4,
+      assists: 10,
+      netWorth: 6100,
+      lastHits: 38,
+    },
+  ];
+
+  const direPlayers: HudPlayer[] = [
+    {
+      id: "dire-1",
+      nickname: "Wolf",
+      realName: "KFU Captain",
+      team: match.away_team,
+      role: "Offlane",
+      hero: "Mars",
+      kills: 3,
+      deaths: 4,
+      assists: 9,
+      netWorth: 9100,
+      lastHits: 88,
+      cameraUrl: settings.awayCameraUrl,
+    },
+    {
+      id: "dire-2",
+      nickname: "Hex",
+      realName: "Roamer",
+      team: match.away_team,
+      role: "Roam",
+      hero: "Rubick",
+      kills: 2,
+      deaths: 5,
+      assists: 11,
+      netWorth: 6100,
+      lastHits: 35,
+    },
+    {
+      id: "dire-3",
+      nickname: "Blade",
+      realName: "Hard Carry",
+      team: match.away_team,
+      role: "Carry",
+      hero: "Phantom Assassin",
+      kills: 6,
+      deaths: 2,
+      assists: 3,
+      netWorth: 11900,
+      lastHits: 151,
+    },
+    {
+      id: "dire-4",
+      nickname: "Nova",
+      realName: "Mid Player",
+      team: match.away_team,
+      role: "Mid",
+      hero: "Lina",
+      kills: 5,
+      deaths: 3,
+      assists: 8,
+      netWorth: 10800,
+      lastHits: 132,
+    },
+    {
+      id: "dire-5",
+      nickname: "Shade",
+      realName: "Support Player",
+      team: match.away_team,
+      role: "Support",
+      hero: "Disruptor",
+      kills: 1,
+      deaths: 6,
+      assists: 13,
+      netWorth: 4700,
+      lastHits: 18,
+    },
+  ];
+
+  return { radiantPlayers, direPlayers };
+}
+
+function createHudPlayers(
+  overlayData: OverlayData | null,
+  match: BackendMatch,
+  settings: HudOverlaySettings
+) {
+  const stats = overlayData?.player_stats ?? [];
+
+  if (stats.length === 0) {
+    return createFallbackPlayers(match, settings);
+  }
+
+  const homeStats = stats.filter(
+    (player) => player.team === "home" || player.team === match.home_team
+  );
+  const awayStats = stats.filter(
+    (player) => player.team === "away" || player.team === match.away_team
+  );
+
+  const fallbackPlayers = createFallbackPlayers(match, settings);
+
+  const radiantPlayers =
+    homeStats.length > 0
+      ? homeStats.map((player, index) =>
+          mapStatsToHudPlayer(
+            player,
+            index,
+            match.home_team,
+            index === 0 ? settings.homeCameraUrl : undefined
+          )
+        )
+      : fallbackPlayers.radiantPlayers;
+
+  const direPlayers =
+    awayStats.length > 0
+      ? awayStats.map((player, index) =>
+          mapStatsToHudPlayer(
+            player,
+            index,
+            match.away_team,
+            index === 0 ? settings.awayCameraUrl : undefined
+          )
+        )
+      : fallbackPlayers.direPlayers;
+
+  return { radiantPlayers, direPlayers };
+}
+
+function CameraFrame({
+  cameraUrl,
+  label,
+}: {
+  cameraUrl?: string;
+  label: string;
+}) {
+  if (!cameraUrl) {
+    return (
+      <div className="hud-camera-placeholder">
+        <span>{label}</span>
+        <strong>CAMERA OFF</strong>
+      </div>
+    );
+  }
+
+  const isVideoFile = /\.(mp4|webm|ogg)(\?.*)?$/i.test(cameraUrl);
+
+  if (isVideoFile) {
+    return (
+      <video
+        className="hud-camera"
+        src={cameraUrl}
+        autoPlay
+        muted
+        loop
+        playsInline
+      />
+    );
+  }
+
+  return (
+    <iframe
+      className="hud-camera"
+      src={cameraUrl}
+      title={`${label} webcam`}
+      allow="camera; microphone; autoplay; fullscreen"
+    />
+  );
+}
+
+function Roster({
+  title,
+  players,
+  side,
+}: {
+  title: string;
+  players: HudPlayer[];
+  side: "radiant" | "dire";
+}) {
+  return (
+    <aside className={`hud-roster hud-roster-${side}`}>
+      <span className="hud-roster-title">{title}</span>
+
+      {players.map((player) => (
+        <div className="hud-roster-row" key={player.id}>
+          <div className="hud-hero-icon">{player.hero.slice(0, 2)}</div>
+
+          <div>
+            <strong>{player.nickname}</strong>
+            <small>
+              {player.role} · {player.hero}
+            </small>
+          </div>
+
+          <span className="hud-kda">
+            {player.kills}/{player.deaths}/{player.assists}
+          </span>
+        </div>
+      ))}
+    </aside>
+  );
+}
+
 function OverlayPreview() {
   const { matchId } = useParams();
+  const location = useLocation();
+
   const apiMatchId = matchId || "match-1";
+  const isCleanOverlayRoute = location.pathname.startsWith("/overlay/");
 
   const [overlayData, setOverlayData] = useState<OverlayData | null>(null);
+  const [settings, setSettings] = useState<HudOverlaySettings>(
+    readHudSettings(apiMatchId)
+  );
   const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
@@ -32,10 +419,13 @@ function OverlayPreview() {
         }
       } catch {
         if (!isCancelled) {
-          setErrorMessage(
-            "Не удалось загрузить overlay с backend. Проверь, что backend запущен."
-          );
+          setOverlayData(null);
+          setErrorMessage("Backend недоступен. Показан demo HUD с mock data.");
         }
+      }
+
+      if (!isCancelled) {
+        setSettings(readHudSettings(apiMatchId));
       }
     }
 
@@ -49,104 +439,140 @@ function OverlayPreview() {
     };
   }, [apiMatchId]);
 
-  const match = overlayData?.match;
-  const firstPlayer = overlayData?.player_stats[0];
+  const match = overlayData?.match ?? FALLBACK_MATCH;
+
+  const { radiantPlayers, direPlayers } = useMemo(() => {
+    return createHudPlayers(overlayData, match, settings);
+  }, [overlayData, match, settings]);
+
+  const focusedPlayer = radiantPlayers[0] ?? direPlayers[0];
 
   return (
     <main
-      style={{
-        minHeight: "100vh",
-        padding: "40px",
-        background:
-          "radial-gradient(circle at top left, rgba(0, 209, 255, 0.14), transparent 32%), radial-gradient(circle at bottom right, rgba(255, 120, 40, 0.1), transparent 34%), linear-gradient(135deg, #020814 0%, #041225 45%, #081626 72%, #15111c 100%)",
-        color: "#fff",
-      }}
+      className={`dota-hud-page dota-hud-${settings.theme} ${
+        isCleanOverlayRoute ? "dota-hud-clean" : "dota-hud-preview"
+      }`}
     >
-      <Link to={`/match-control/${apiMatchId}`}>← Назад к матчу</Link>
-
-      <h1>Overlay Preview</h1>
-      <p>Предпросмотр плашки для трансляции.</p>
-
-      {errorMessage && (
-        <p style={{ color: "#ff9b44", fontWeight: 800 }}>{errorMessage}</p>
+      {!isCleanOverlayRoute && (
+        <div className="hud-admin-bar">
+          <Link to={`/match-control/${apiMatchId}`}>← Назад к управлению</Link>
+          <span>OBS URL: /overlay/{apiMatchId}</span>
+          {errorMessage && <strong>{errorMessage}</strong>}
+        </div>
       )}
 
-      <section
-        style={{
-          marginTop: "32px",
-          maxWidth: "920px",
-          padding: "32px",
-          borderRadius: "24px",
-          background: "rgba(7, 17, 31, 0.82)",
-          border: "1px solid rgba(0, 220, 255, 0.28)",
-          boxShadow: "0 24px 54px rgba(0, 0, 0, 0.32)",
-        }}
-      >
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr auto 1fr",
-            alignItems: "center",
-            gap: "24px",
-          }}
-        >
-          <strong style={{ color: "#16d8ff", fontSize: "26px" }}>
-            {match?.home_team || "Innopolis Falcons"}
-          </strong>
+      <section className="dota-hud-stage">
+        <header className="hud-topline">
+          <div className="hud-team hud-team-radiant">
+            <div className="hud-logo">{getInitials(match.home_team)}</div>
 
-          <div style={{ textAlign: "center" }}>
-            <div style={{ fontSize: "58px", fontWeight: 950 }}>
-              {match ? `${match.home_score} : ${match.away_score}` : "0 : 0"}
-            </div>
-
-            <div style={{ color: "rgba(255,255,255,0.66)", fontWeight: 800 }}>
-              {match ? formatTimer(match.timer_seconds) : "45:00"}
+            <div>
+              <small>Radiant</small>
+              <strong>{match.home_team}</strong>
             </div>
           </div>
 
-          <strong
-            style={{
-              color: "#ff8725",
-              fontSize: "26px",
-              textAlign: "right",
-            }}
-          >
-            {match?.away_team || "KFU Wolves"}
-          </strong>
+          <div className="hud-score-core">
+            <span>{match.home_score}</span>
+
+            <div>
+              <strong>{formatTimer(match.timer_seconds)}</strong>
+              <small>{match.status.toUpperCase()}</small>
+            </div>
+
+            <span>{match.away_score}</span>
+          </div>
+
+          <div className="hud-team hud-team-dire">
+            <div>
+              <small>Dire</small>
+              <strong>{match.away_team}</strong>
+            </div>
+
+            <div className="hud-logo">{getInitials(match.away_team)}</div>
+          </div>
+        </header>
+
+        <div className="hud-map-strip">
+          <span>GAME 1</span>
+          <strong>DOTA 2 SHOWMATCH</strong>
+          <span>STREAMHUD MVP</span>
         </div>
-      </section>
 
-      <section
-        style={{
-          marginTop: "24px",
-          maxWidth: "520px",
-          padding: "24px",
-          borderRadius: "22px",
-          background: "rgba(255, 255, 255, 0.06)",
-          border: "1px solid rgba(255, 255, 255, 0.1)",
-        }}
-      >
-        <p
-          style={{
-            margin: "0 0 10px",
-            color: "rgba(255,255,255,0.56)",
-            textTransform: "uppercase",
-            letterSpacing: "1px",
-            fontSize: "12px",
-            fontWeight: 900,
-          }}
-        >
-          Player stats
-        </p>
+        <Roster title="Radiant roster" players={radiantPlayers} side="radiant" />
+        <Roster title="Dire roster" players={direPlayers} side="dire" />
 
-        <h2 style={{ margin: "0 0 10px" }}>
-          {firstPlayer?.player_name || "Алексей Морозов"}
-        </h2>
+        {focusedPlayer && (
+          <article className="hud-focus-card">
+            <div className="hud-focus-header">
+              <span>Selected player</span>
+              <strong>{focusedPlayer.team}</strong>
+            </div>
 
-        <p style={{ margin: 0, color: "rgba(255,255,255,0.72)" }}>
-          Goals: {firstPlayer?.goals ?? 1} | Assists:{" "}
-          {firstPlayer?.assists ?? 2} | Shots: {firstPlayer?.shots ?? 4}
-        </p>
+            <div className="hud-focus-body">
+              <CameraFrame
+                cameraUrl={focusedPlayer.cameraUrl}
+                label={focusedPlayer.nickname}
+              />
+
+              <div className="hud-focus-info">
+                <small>{focusedPlayer.realName}</small>
+                <h2>{focusedPlayer.nickname}</h2>
+                <p>
+                  {focusedPlayer.role} · {focusedPlayer.hero}
+                </p>
+
+                <div className="hud-focus-stats">
+                  <span>
+                    KDA
+                    <strong>
+                      {focusedPlayer.kills}/{focusedPlayer.deaths}/
+                      {focusedPlayer.assists}
+                    </strong>
+                  </span>
+
+                  <span>
+                    NET WORTH
+                    <strong>{formatNetWorth(focusedPlayer.netWorth)}</strong>
+                  </span>
+
+                  <span>
+                    LAST HITS
+                    <strong>{focusedPlayer.lastHits}</strong>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </article>
+        )}
+
+        <section className="hud-webcam-pair">
+          <div>
+            <span>Radiant cam</span>
+            <CameraFrame
+              cameraUrl={settings.homeCameraUrl}
+              label={match.home_team}
+            />
+          </div>
+
+          <div>
+            <span>Dire cam</span>
+            <CameraFrame
+              cameraUrl={settings.awayCameraUrl}
+              label={match.away_team}
+            />
+          </div>
+        </section>
+
+        <section className="hud-bottom-panel">
+          {[...radiantPlayers, ...direPlayers].slice(0, 6).map((player) => (
+            <div className="hud-stat-card" key={`stat-${player.id}`}>
+              <small>{player.nickname}</small>
+              <strong>{formatNetWorth(player.netWorth)}</strong>
+              <span>{player.hero}</span>
+            </div>
+          ))}
+        </section>
       </section>
     </main>
   );

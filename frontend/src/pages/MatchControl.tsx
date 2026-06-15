@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { getGameStateRequest, updateScoreRequest } from "../api/client";
 import "./MatchControl.css";
@@ -9,6 +9,50 @@ type Player = {
   name: string;
   profileId: string;
 };
+
+type HudTheme = "red" | "blue" | "gold";
+
+type HudOverlaySettings = {
+  homeCameraUrl: string;
+  awayCameraUrl: string;
+  theme: HudTheme;
+};
+
+const DEFAULT_HUD_SETTINGS: HudOverlaySettings = {
+  homeCameraUrl: "",
+  awayCameraUrl: "",
+  theme: "red",
+};
+
+function getHudSettingsStorageKey(matchId: string) {
+  return `streamhud-hud-settings-${matchId || "match-1"}`;
+}
+
+function readHudSettings(matchId: string): HudOverlaySettings {
+  try {
+    const rawSettings = window.localStorage.getItem(
+      getHudSettingsStorageKey(matchId)
+    );
+
+    if (!rawSettings) {
+      return DEFAULT_HUD_SETTINGS;
+    }
+
+    return {
+      ...DEFAULT_HUD_SETTINGS,
+      ...JSON.parse(rawSettings),
+    };
+  } catch {
+    return DEFAULT_HUD_SETTINGS;
+  }
+}
+
+function saveHudSettings(matchId: string, settings: HudOverlaySettings) {
+  window.localStorage.setItem(
+    getHudSettingsStorageKey(matchId),
+    JSON.stringify(settings)
+  );
+}
 
 function createPlayers(prefix: string): Player[] {
   return Array.from({ length: 5 }, (_, index) => ({
@@ -31,8 +75,8 @@ function getRoundLabel(roundName: string) {
 
 function MatchControl() {
   const { matchId } = useParams();
-
-  const apiMatchId = matchId || "";
+  const location = useLocation();
+  const apiMatchId = matchId || "match-1";
 
   const [homeTeam, setHomeTeam] = useState("Команда 1");
   const [awayTeam, setAwayTeam] = useState("Команда 2");
@@ -41,6 +85,9 @@ function MatchControl() {
   const [tournamentId, setTournamentId] = useState<string | null>(null);
   const [roundName, setRoundName] = useState("Матч");
   const [backendMessage, setBackendMessage] = useState("");
+  const [homeCameraUrl, setHomeCameraUrl] = useState("");
+  const [awayCameraUrl, setAwayCameraUrl] = useState("");
+  const [hudTheme, setHudTheme] = useState<HudTheme>("red");
 
   const [teamAPlayers, setTeamAPlayers] = useState<Player[]>(
     createPlayers("team-a")
@@ -51,6 +98,26 @@ function MatchControl() {
   );
 
   const [savedMessage, setSavedMessage] = useState("");
+
+  useEffect(() => {
+    const storedSettings = readHudSettings(apiMatchId);
+    setHomeCameraUrl(storedSettings.homeCameraUrl);
+    setAwayCameraUrl(storedSettings.awayCameraUrl);
+    setHudTheme(storedSettings.theme);
+  }, [apiMatchId]);
+
+  useEffect(() => {
+    if (location.hash !== "#hud-settings") {
+      return;
+    }
+
+    window.setTimeout(() => {
+      document.getElementById("hud-settings")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 100);
+  }, [location.hash]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -123,7 +190,13 @@ function MatchControl() {
   };
 
   const handleSave = () => {
-    setSavedMessage("Изменения сохранены для демо-версии");
+    saveHudSettings(apiMatchId, {
+      homeCameraUrl,
+      awayCameraUrl,
+      theme: hudTheme,
+    });
+
+    setSavedMessage("Изменения и настройки HUD сохранены для демо-версии");
 
     window.setTimeout(() => {
       setSavedMessage("");
@@ -266,14 +339,63 @@ function MatchControl() {
         </article>
       </section>
 
+      <section id="hud-settings" className="hud-settings-panel">
+        <div>
+          <h3>Настройки Dota HUD</h3>
+          <p>
+            Для MVP вебки подключаются через внешнюю ссылку. Это может быть
+            OBS/WebRTC/browser-source URL или mock video.
+          </p>
+        </div>
+
+        <label>
+          <span>Radiant webcam URL</span>
+          <input
+            value={homeCameraUrl}
+            onChange={(event) => setHomeCameraUrl(event.target.value)}
+            placeholder="https://... или /mock-player-1.mp4"
+          />
+        </label>
+
+        <label>
+          <span>Dire webcam URL</span>
+          <input
+            value={awayCameraUrl}
+            onChange={(event) => setAwayCameraUrl(event.target.value)}
+            placeholder="https://... или /mock-player-2.mp4"
+          />
+        </label>
+
+        <label>
+          <span>HUD theme</span>
+          <select
+            value={hudTheme}
+            onChange={(event) => setHudTheme(event.target.value as HudTheme)}
+          >
+            <option value="red">Red / Dire style</option>
+            <option value="blue">Blue / Cyber style</option>
+            <option value="gold">Gold / Event style</option>
+          </select>
+        </label>
+      </section>
+
       <section className="match-control-footer">
         <button type="button" className="save-button" onClick={handleSave}>
-           Сохранить изменения
+          Сохранить изменения
         </button>
 
         <Link to={`/overlay-preview/${apiMatchId}`} className="overlay-link">
-          Открыть оверлей
+          Предпросмотр HUD
         </Link>
+
+        <a
+          href={`/overlay/${apiMatchId}`}
+          className="overlay-link"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Чистый HUD для OBS
+        </a>
       </section>
 
       {savedMessage && <p className="saved-message">{savedMessage}</p>}

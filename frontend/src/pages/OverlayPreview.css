@@ -1,0 +1,548 @@
+.dota-hud-page {
+  width: 100vw;
+  min-height: 100vh;
+  color: #f6f1ea;
+  overflow: hidden;
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+}
+
+.dota-hud-preview {
+  padding: 20px;
+  background: #020203;
+}
+
+.dota-hud-clean {
+  padding: 0;
+  background: transparent;
+}
+
+.dota-hud-page a {
+  color: #f9d08a;
+}
+
+.hud-admin-bar {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 14px;
+  padding: 0 18px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(10, 15, 22, 0.86);
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.hud-admin-bar strong {
+  color: #ffbd62;
+}
+
+.dota-hud-stage {
+  position: relative;
+  overflow: hidden;
+}
+
+.dota-hud-preview .dota-hud-stage {
+  width: min(100%, 1600px);
+  aspect-ratio: 16 / 9;
+  margin: 0 auto;
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 18% 20%, rgba(251, 62, 31, 0.25), transparent 28%),
+    radial-gradient(circle at 82% 30%, rgba(98, 37, 190, 0.24), transparent 30%),
+    linear-gradient(135deg, #120607 0%, #151019 42%, #04070c 100%);
+  box-shadow: 0 35px 90px rgba(0, 0, 0, 0.46);
+}
+
+.dota-hud-clean .dota-hud-stage {
+  width: 100vw;
+  height: 100vh;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.dota-hud-preview .dota-hud-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 48px 48px;
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+.hud-topline {
+  position: absolute;
+  top: 34px;
+  left: 52px;
+  right: 52px;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: 1fr 360px 1fr;
+  align-items: center;
+  gap: 22px;
+}
+
+.hud-team,
+.hud-score-core,
+.hud-map-strip,
+.hud-focus-card,
+.hud-roster,
+.hud-webcam-pair > div,
+.hud-bottom-panel {
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(8, 8, 12, 0.8);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 18px 40px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(12px);
+}
+
+.hud-team {
+  min-height: 74px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-radius: 16px;
+}
+
+.hud-team-dire {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.hud-logo {
+  width: 52px;
+  height: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border-radius: 14px;
+  color: #ffffff;
+  font-weight: 950;
+  letter-spacing: -1px;
+}
+
+.hud-team-radiant .hud-logo {
+  background: linear-gradient(135deg, #ff3b22, #ffb84f);
+}
+
+.hud-team-dire .hud-logo {
+  background: linear-gradient(135deg, #7e42ff, #25d7ff);
+}
+
+.hud-team small,
+.hud-focus-header span,
+.hud-stat-card small,
+.hud-webcam-pair span,
+.hud-roster-title {
+  display: block;
+  color: rgba(255, 255, 255, 0.52);
+  font-size: 11px;
+  font-weight: 950;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+
+.hud-team strong {
+  display: block;
+  margin-top: 3px;
+  color: #ffffff;
+  font-size: clamp(18px, 1.7vw, 30px);
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.hud-score-core {
+  min-height: 88px;
+  display: grid;
+  grid-template-columns: 1fr 116px 1fr;
+  align-items: center;
+  padding: 8px 16px;
+  border-radius: 18px;
+  text-align: center;
+}
+
+.hud-score-core > span {
+  color: #ffffff;
+  font-size: clamp(48px, 4.2vw, 76px);
+  font-weight: 950;
+  line-height: 1;
+  text-shadow: 0 0 24px rgba(255, 184, 79, 0.28);
+}
+
+.hud-score-core strong {
+  display: block;
+  color: #f9d08a;
+  font-size: 28px;
+  font-weight: 950;
+  line-height: 1;
+}
+
+.hud-score-core small {
+  display: block;
+  margin-top: 8px;
+  color: rgba(255, 255, 255, 0.48);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+.hud-map-strip {
+  position: absolute;
+  top: 142px;
+  left: 50%;
+  z-index: 4;
+  transform: translateX(-50%);
+  min-width: 500px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 0 18px;
+  border-radius: 999px;
+}
+
+.hud-map-strip span {
+  color: #ffbd62;
+  font-size: 11px;
+  font-weight: 950;
+  letter-spacing: 1px;
+}
+
+.hud-map-strip strong {
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 950;
+  text-transform: uppercase;
+}
+
+.hud-roster {
+  position: absolute;
+  top: 220px;
+  z-index: 3;
+  width: 310px;
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 18px;
+}
+
+.hud-roster-radiant {
+  left: 52px;
+}
+
+.hud-roster-dire {
+  right: 52px;
+}
+
+.hud-roster-row {
+  min-height: 54px;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.hud-hero-icon {
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 65, 35, 0.85),
+    rgba(255, 205, 103, 0.9)
+  );
+  color: #15100b;
+  font-size: 12px;
+  font-weight: 950;
+}
+
+.hud-roster-dire .hud-hero-icon {
+  background: linear-gradient(
+    135deg,
+    rgba(126, 66, 255, 0.9),
+    rgba(37, 215, 255, 0.86)
+  );
+  color: #ffffff;
+}
+
+.hud-roster-row strong {
+  display: block;
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 950;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-roster-row small {
+  display: block;
+  overflow: hidden;
+  margin-top: 2px;
+  color: rgba(255, 255, 255, 0.48);
+  font-size: 11px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-kda {
+  color: #f9d08a;
+  font-size: 13px;
+  font-weight: 950;
+}
+
+.hud-focus-card {
+  position: absolute;
+  left: 50%;
+  bottom: 170px;
+  z-index: 3;
+  width: min(48%, 640px);
+  transform: translateX(-50%);
+  overflow: hidden;
+  border-radius: 22px;
+}
+
+.hud-focus-header {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 0 18px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 61, 34, 0.55),
+    rgba(126, 66, 255, 0.48)
+  );
+}
+
+.hud-focus-header strong {
+  color: #ffffff;
+  font-size: 24px;
+  font-weight: 950;
+  text-transform: uppercase;
+}
+
+.hud-focus-body {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 18px;
+  padding: 18px;
+}
+
+.hud-camera,
+.hud-camera-placeholder {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 16px;
+  background: #0a0c10;
+  object-fit: cover;
+}
+
+.hud-camera-placeholder {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  border: 1px dashed rgba(255, 255, 255, 0.24);
+  color: rgba(255, 255, 255, 0.52);
+}
+
+.hud-camera-placeholder span,
+.hud-camera-placeholder strong {
+  display: block;
+}
+
+.hud-camera-placeholder strong {
+  margin-top: -18px;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 14px;
+  font-weight: 950;
+  letter-spacing: 1px;
+}
+
+.hud-focus-info small {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.hud-focus-info h2 {
+  margin: 8px 0 0;
+  color: #ffffff;
+  font-size: clamp(34px, 4vw, 58px);
+  line-height: 0.95;
+  letter-spacing: -2px;
+}
+
+.hud-focus-info p {
+  margin: 10px 0 16px;
+  color: #f9d08a;
+  font-size: 16px;
+  font-weight: 950;
+  text-transform: uppercase;
+}
+
+.hud-focus-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.hud-focus-stats span,
+.hud-stat-card {
+  min-height: 62px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.065);
+  color: rgba(255, 255, 255, 0.56);
+  font-size: 11px;
+  font-weight: 950;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.hud-focus-stats strong,
+.hud-stat-card strong {
+  display: block;
+  margin-top: 5px;
+  color: #ffffff;
+  font-size: 20px;
+}
+
+.hud-webcam-pair {
+  position: absolute;
+  left: 52px;
+  right: 52px;
+  bottom: 32px;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 250px 250px;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.hud-webcam-pair > div {
+  padding: 10px;
+  border-radius: 16px;
+}
+
+.hud-webcam-pair .hud-camera,
+.hud-webcam-pair .hud-camera-placeholder {
+  margin-top: 6px;
+  border-radius: 12px;
+}
+
+.hud-bottom-panel {
+  position: absolute;
+  left: 50%;
+  bottom: 32px;
+  z-index: 3;
+  width: min(820px, calc(100% - 620px));
+  min-height: 92px;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  padding: 10px;
+  transform: translateX(-50%);
+  border-radius: 18px;
+}
+
+.hud-stat-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: auto;
+}
+
+.hud-stat-card strong {
+  font-size: 18px;
+}
+
+.hud-stat-card span {
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.52);
+  font-size: 10px;
+  font-weight: 850;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dota-hud-blue .hud-focus-header {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 190, 255, 0.5),
+    rgba(68, 93, 255, 0.48)
+  );
+}
+
+.dota-hud-blue .hud-team-radiant .hud-logo,
+.dota-hud-blue .hud-hero-icon {
+  background: linear-gradient(135deg, #0edbff, #4d6bff);
+  color: #ffffff;
+}
+
+.dota-hud-gold .hud-focus-header {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 174, 48, 0.55),
+    rgba(255, 69, 69, 0.42)
+  );
+}
+
+.dota-hud-gold .hud-team-radiant .hud-logo,
+.dota-hud-gold .hud-hero-icon {
+  background: linear-gradient(135deg, #ffb13d, #ff5b2e);
+}
+
+@media (max-width: 1100px) {
+  .dota-hud-preview {
+    overflow: auto;
+  }
+
+  .dota-hud-preview .hud-topline {
+    grid-template-columns: 1fr;
+  }
+
+  .dota-hud-preview .hud-map-strip,
+  .dota-hud-preview .hud-roster,
+  .dota-hud-preview .hud-focus-card,
+  .dota-hud-preview .hud-webcam-pair,
+  .dota-hud-preview .hud-bottom-panel {
+    position: static;
+    transform: none;
+    width: auto;
+    margin: 14px 18px;
+  }
+
+  .dota-hud-preview .dota-hud-stage {
+    height: auto;
+    min-height: 900px;
+    aspect-ratio: auto;
+    padding-top: 320px;
+  }
+
+  .dota-hud-preview .hud-bottom-panel {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
