@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import {
   getTournamentBracketRequest,
@@ -66,9 +66,15 @@ function MatchCard({ match }: { match: BracketMatch }) {
           <strong>{formatTime(match.start_time)}</strong>
         </div>
 
-        <Link to={`/match-control/${match.id}`} className="match-action orange">
-          Управлять
-        </Link>
+        <div className="match-actions">
+          <Link to={`/match-control/${match.id}`} className="match-action orange">
+            Управлять
+          </Link>
+
+          <Link to={`/match-control/${match.id}#hud-settings`} className="match-action">
+            Оверлей
+          </Link>
+        </div>
       </div>
     </article>
   );
@@ -76,6 +82,7 @@ function MatchCard({ match }: { match: BracketMatch }) {
 
 function MatchList() {
   const { tournamentId } = useParams();
+  const navigate = useNavigate();
 
   const [bracketData, setBracketData] =
     useState<TournamentBracketData | null>(null);
@@ -142,9 +149,13 @@ function MatchList() {
             </p>
           </div>
 
-          <Link to="/" className="match-list-back">
+          <button
+            type="button"
+            className="match-list-back"
+            onClick={() => navigate("/")}
+          >
             ← Назад к турнирам
-          </Link>
+          </button>
         </header>
 
         {isLoading && (
