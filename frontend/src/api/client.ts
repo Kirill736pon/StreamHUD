@@ -83,14 +83,27 @@ export type BackendPlayerStats = {
   shots_on_target: number;
 };
 
+export type HudTheme = "red" | "blue" | "gold";
+export type HudStatsMode = "full" | "combat" | "economy";
+
+export type OverlayConfig = {
+  show_score: boolean;
+  show_timer: boolean;
+  show_player_stats: boolean;
+  selected_player_ids: string[];
+  home_camera_url: string;
+  away_camera_url: string;
+  theme: HudTheme;
+  selected_player_id: string;
+  selected_stats_mode: HudStatsMode;
+  show_webcams: boolean;
+};
+
+export type OverlayConfigPayload = Partial<OverlayConfig>;
+
 export type OverlayData = {
   match: BackendMatch;
-  overlay_config: {
-    show_score: boolean;
-    show_timer: boolean;
-    show_player_stats: boolean;
-    selected_player_ids: string[];
-  };
+  overlay_config: OverlayConfig;
   player_stats: BackendPlayerStats[];
 };
 
@@ -171,6 +184,21 @@ export function updateTimerRequest(
 export function getOverlayRequest(matchId: string) {
   return request<OverlayData>(`/api/matches/${matchId}/overlay`);
 }
+
+export function getOverlayConfigRequest(matchId: string) {
+  return request<OverlayConfig>(`/api/matches/${matchId}/overlay/config`);
+}
+
+export function updateOverlayConfigRequest(
+  matchId: string,
+  payload: OverlayConfigPayload
+) {
+  return request<OverlayConfig>(`/api/matches/${matchId}/overlay/config`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
 export type BracketTeam = {
   id: string;
   name: string;

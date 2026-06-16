@@ -1,6 +1,14 @@
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
-import { getGameStateRequest, updateScoreRequest } from "../api/client";
+import {
+  getGameStateRequest,
+  getOverlayConfigRequest,
+  updateOverlayConfigRequest,
+  updateScoreRequest,
+  type HudStatsMode,
+  type HudTheme,
+  type OverlayConfig,
+} from "../api/client";
 import "./MatchControl.css";
 
 type Player = {
@@ -8,24 +16,58 @@ type Player = {
   label: string;
   name: string;
   profileId: string;
+  team: "radiant" | "dire";
+  nickname: string;
+  role: string;
+  hero: string;
 };
-
-type HudTheme = "red" | "blue" | "gold";
 
 type HudOverlaySettings = {
   homeCameraUrl: string;
   awayCameraUrl: string;
   theme: HudTheme;
+  selectedPlayerId: string;
+  selectedStatsMode: HudStatsMode;
+  showWebcams: boolean;
 };
 
 const DEFAULT_HUD_SETTINGS: HudOverlaySettings = {
   homeCameraUrl: "",
   awayCameraUrl: "",
   theme: "red",
+  selectedPlayerId: "radiant-1",
+  selectedStatsMode: "full",
+  showWebcams: true,
 };
 
 function getHudSettingsStorageKey(matchId: string) {
   return `streamhud-hud-settings-${matchId || "match-1"}`;
+}
+
+function overlayConfigToSettings(config: OverlayConfig): HudOverlaySettings {
+  return {
+    homeCameraUrl: config.home_camera_url,
+    awayCameraUrl: config.away_camera_url,
+    theme: config.theme,
+    selectedPlayerId: config.selected_player_id,
+    selectedStatsMode: config.selected_stats_mode,
+    showWebcams: config.show_webcams,
+  };
+}
+
+function settingsToOverlayConfig(settings: HudOverlaySettings): OverlayConfig {
+  return {
+    show_score: true,
+    show_timer: true,
+    show_player_stats: true,
+    selected_player_ids: [],
+    home_camera_url: settings.homeCameraUrl,
+    away_camera_url: settings.awayCameraUrl,
+    theme: settings.theme,
+    selected_player_id: settings.selectedPlayerId,
+    selected_stats_mode: settings.selectedStatsMode,
+    show_webcams: settings.showWebcams,
+  };
 }
 
 function readHudSettings(matchId: string): HudOverlaySettings {
@@ -54,12 +96,35 @@ function saveHudSettings(matchId: string, settings: HudOverlaySettings) {
   );
 }
 
-function createPlayers(prefix: string): Player[] {
-  return Array.from({ length: 5 }, (_, index) => ({
+function createPlayers(team: "radiant" | "dire"): Player[] {
+  const radiantPlayers = [
+    { nickname: "Apex", role: "Mid", hero: "Invoker" },
+    { nickname: "Mars", role: "Offlane", hero: "Mars" },
+    { nickname: "Falcon", role: "Support", hero: "Crystal Maiden" },
+    { nickname: "CoreOne", role: "Carry", hero: "Juggernaut" },
+    { nickname: "Rubick", role: "Roam", hero: "Rubick" },
+  ];
+
+  const direPlayers = [
+    { nickname: "Wolf", role: "Offlane", hero: "Mars" },
+    { nickname: "Hex", role: "Roam", hero: "Rubick" },
+    { nickname: "Blade", role: "Carry", hero: "Phantom Assassin" },
+    { nickname: "Nova", role: "Mid", hero: "Lina" },
+    { nickname: "Shade", role: "Support", hero: "Disruptor" },
+  ];
+
+  const sourcePlayers = team === "radiant" ? radiantPlayers : direPlayers;
+  const prefix = team === "radiant" ? "radiant" : "dire";
+
+  return sourcePlayers.map((player, index) => ({
     id: `${prefix}-${index + 1}`,
     label: `Игрок ${index + 1}`,
-    name: "",
+    name: player.nickname,
     profileId: index === 0 ? "player-a1" : "player-a2",
+    team,
+    nickname: player.nickname,
+    role: player.role,
+    hero: player.hero,
   }));
 }
 
@@ -88,22 +153,67 @@ function MatchControl() {
   const [homeCameraUrl, setHomeCameraUrl] = useState("");
   const [awayCameraUrl, setAwayCameraUrl] = useState("");
   const [hudTheme, setHudTheme] = useState<HudTheme>("red");
+  const [selectedPlayerId, setSelectedPlayerId] = useState("radiant-1");
+  const [selectedStatsMode, setSelectedStatsMode] =
+    useState<HudStatsMode>("full");
+  const [showWebcams, setShowWebcams] = useState(true);
 
   const [teamAPlayers, setTeamAPlayers] = useState<Player[]>(
-    createPlayers("team-a")
+    createPlayers("radiant")
   );
 
   const [teamBPlayers, setTeamBPlayers] = useState<Player[]>(
-    createPlayers("team-b")
+    createPlayers("dire")
   );
 
   const [savedMessage, setSavedMessage] = useState("");
 
+  const hudPlayerOptions = useMemo(() => {
+    return [...teamAPlayers, ...teamBPlayers];
+  }, [teamAPlayers, teamBPlayers]);
+
   useEffect(() => {
-    const storedSettings = readHudSettings(apiMatchId);
-    setHomeCameraUrl(storedSettings.homeCameraUrl);
-    setAwayCameraUrl(storedSettings.awayCameraUrl);
-    setHudTheme(storedSettings.theme);
+    let isCancelled = false;
+
+    async function loadHudSettings() {
+      const localSettings = readHudSettings(apiMatchId);
+
+      setHomeCameraUrl(localSettings.homeCameraUrl);
+      setAwayCameraUrl(localSettings.awayCameraUrl);
+      setHudTheme(localSettings.theme);
+      setSelectedPlayerId(localSettings.selectedPlayerId);
+      setSelectedStatsMode(localSettings.selectedStatsMode);
+      setShowWebcams(localSettings.showWebcams);
+
+      try {
+        const backendConfig = await getOverlayConfigRequest(apiMatchId);
+        const backendSettings = overlayConfigToSettings(backendConfig);
+
+        if (isCancelled) {
+          return;
+        }
+
+        setHomeCameraUrl(backendSettings.homeCameraUrl);
+        setAwayCameraUrl(backendSettings.awayCameraUrl);
+        setHudTheme(backendSettings.theme);
+        setSelectedPlayerId(backendSettings.selectedPlayerId);
+        setSelectedStatsMode(backendSettings.selectedStatsMode);
+        setShowWebcams(backendSettings.showWebcams);
+        saveHudSettings(apiMatchId, backendSettings);
+      } catch {
+        if (!isCancelled) {
+          setBackendMessage(
+            "Настройки HUD взяты из браузера. Backend config пока недоступен."
+          );
+        }
+      }
+    }
+
+    loadHudSettings();
+
+    return () => {
+      isCancelled = true;
+    };
   }, [apiMatchId]);
 
   useEffect(() => {
@@ -172,35 +282,49 @@ function MatchControl() {
     playerId: string,
     newName: string
   ) => {
-    if (team === "A") {
-      setTeamAPlayers((players) =>
-        players.map((player) =>
-          player.id === playerId ? { ...player, name: newName } : player
-        )
-      );
+    const updatePlayer = (player: Player) =>
+      player.id === playerId
+        ? { ...player, name: newName, nickname: newName || player.nickname }
+        : player;
 
+    if (team === "A") {
+      setTeamAPlayers((players) => players.map(updatePlayer));
       return;
     }
 
-    setTeamBPlayers((players) =>
-      players.map((player) =>
-        player.id === playerId ? { ...player, name: newName } : player
-      )
-    );
+    setTeamBPlayers((players) => players.map(updatePlayer));
   };
 
-  const handleSave = () => {
-    saveHudSettings(apiMatchId, {
+  const handleSave = async () => {
+    const nextSettings: HudOverlaySettings = {
       homeCameraUrl,
       awayCameraUrl,
       theme: hudTheme,
-    });
+      selectedPlayerId,
+      selectedStatsMode,
+      showWebcams,
+    };
 
-    setSavedMessage("Изменения и настройки HUD сохранены для демо-версии");
+    saveHudSettings(apiMatchId, nextSettings);
+
+    try {
+      await updateOverlayConfigRequest(
+        apiMatchId,
+        settingsToOverlayConfig(nextSettings)
+      );
+
+      setSavedMessage(
+        "Настройки HUD сохранены на backend. OBS overlay обновится автоматически."
+      );
+    } catch {
+      setSavedMessage(
+        "Настройки сохранены только в браузере. OBS не обновится, пока backend config недоступен."
+      );
+    }
 
     window.setTimeout(() => {
       setSavedMessage("");
-    }, 2500);
+    }, 3000);
   };
 
   return (
@@ -340,43 +464,85 @@ function MatchControl() {
       </section>
 
       <section id="hud-settings" className="hud-settings-panel">
-        <div>
+        <div className="hud-settings-intro">
           <h3>Настройки Dota HUD</h3>
           <p>
-            Для MVP вебки подключаются через внешнюю ссылку. Это может быть
-            OBS/WebRTC/browser-source URL или mock video.
+            Здесь оператор выбирает, кого и что показывать в overlay. После
+            сохранения настройки уходят на backend, поэтому OBS увидит изменения.
           </p>
         </div>
 
-        <label>
-          <span>Radiant webcam URL</span>
+        <div className="hud-settings-grid">
+          <label>
+            <span>Игрок для player card</span>
+            <select
+              value={selectedPlayerId}
+              onChange={(event) => setSelectedPlayerId(event.target.value)}
+            >
+              {hudPlayerOptions.map((player) => (
+                <option key={player.id} value={player.id}>
+                  {player.team === "radiant" ? homeTeam : awayTeam} -{" "}
+                  {player.nickname} / {player.role}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            <span>Набор статистики</span>
+            <select
+              value={selectedStatsMode}
+              onChange={(event) =>
+                setSelectedStatsMode(event.target.value as HudStatsMode)
+              }
+            >
+              <option value="full">Full: KDA + Net Worth + Last Hits</option>
+              <option value="combat">Combat: KDA + Hero + Role</option>
+              <option value="economy">Economy: Net Worth + Last Hits</option>
+            </select>
+          </label>
+
+          <label>
+            <span>HUD theme</span>
+            <select
+              value={hudTheme}
+              onChange={(event) => setHudTheme(event.target.value as HudTheme)}
+            >
+              <option value="red">Red / Dire style</option>
+              <option value="blue">Blue / Cyber style</option>
+              <option value="gold">Gold / Event style</option>
+            </select>
+          </label>
+        </div>
+
+        <label className="hud-checkbox-row">
           <input
-            value={homeCameraUrl}
-            onChange={(event) => setHomeCameraUrl(event.target.value)}
-            placeholder="https://... или /mock-player-1.mp4"
+            type="checkbox"
+            checked={showWebcams}
+            onChange={(event) => setShowWebcams(event.target.checked)}
           />
+          <span>Показывать webcam blocks в HUD</span>
         </label>
 
-        <label>
-          <span>Dire webcam URL</span>
-          <input
-            value={awayCameraUrl}
-            onChange={(event) => setAwayCameraUrl(event.target.value)}
-            placeholder="https://... или /mock-player-2.mp4"
-          />
-        </label>
+        <div className="hud-settings-grid">
+          <label>
+            <span>Radiant webcam URL</span>
+            <input
+              value={homeCameraUrl}
+              onChange={(event) => setHomeCameraUrl(event.target.value)}
+              placeholder="https://... или /mock-player-1.mp4"
+            />
+          </label>
 
-        <label>
-          <span>HUD theme</span>
-          <select
-            value={hudTheme}
-            onChange={(event) => setHudTheme(event.target.value as HudTheme)}
-          >
-            <option value="red">Red / Dire style</option>
-            <option value="blue">Blue / Cyber style</option>
-            <option value="gold">Gold / Event style</option>
-          </select>
-        </label>
+          <label>
+            <span>Dire webcam URL</span>
+            <input
+              value={awayCameraUrl}
+              onChange={(event) => setAwayCameraUrl(event.target.value)}
+              placeholder="https://... или /mock-player-2.mp4"
+            />
+          </label>
+        </div>
       </section>
 
       <section className="match-control-footer">

@@ -256,6 +256,11 @@
   background: rgba(255, 255, 255, 0.055);
 }
 
+.hud-roster-row-active {
+  border: 1px solid rgba(249, 208, 138, 0.82);
+  background: rgba(249, 208, 138, 0.13);
+}
+
 .hud-hero-icon {
   width: 38px;
   height: 38px;
@@ -473,6 +478,11 @@
   flex-direction: column;
   justify-content: center;
   min-height: auto;
+}
+
+.hud-stat-card-active {
+  border: 1px solid rgba(249, 208, 138, 0.82);
+  background: rgba(249, 208, 138, 0.14);
 }
 
 .hud-stat-card strong {
