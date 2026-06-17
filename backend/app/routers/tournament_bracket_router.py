@@ -18,3 +18,14 @@ async def get_tournament_bracket(
         tournament_id=tournament_id,
         db=db,
     )
+
+
+@router.post("/{tournament_id}/bracket/demo", response_model=TournamentBracketResponse)
+async def generate_demo_tournament_bracket(
+    tournament_id: str,
+    db: AsyncSession = Depends(get_db),
+):
+    return await get_or_create_tournament_bracket_response(
+        tournament_id=tournament_id,
+        db=db,
+    )

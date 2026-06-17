@@ -6,7 +6,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models import TournamentCreate, TournamentResponse
+from app.models import TeamResponse, TournamentCreate, TournamentResponse
 from app.models_db import Match, PlayerStats, Team, Tournament, TournamentBracket
 
 
@@ -134,6 +134,32 @@ async def get_tournament(tournament_id: str, db: AsyncSession = Depends(get_db))
         teams_count=teams_count_result.scalar_one(),
         matches_count=matches_count_result.scalar_one(),
     )
+
+
+@router.get("/{tournament_id}/teams", response_model=list[TeamResponse])
+async def list_tournament_teams(
+    tournament_id: str,
+    db: AsyncSession = Depends(get_db),
+):
+    tournament = await db.get(Tournament, tournament_id)
+
+    if not tournament:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+
+    teams_result = await db.execute(
+        select(Team)
+        .where(Team.tournament_id == tournament_id)
+        .order_by(Team.seed.asc())
+    )
+
+    return [
+        TeamResponse(
+            id=team.id,
+            name=team.name,
+            seed=team.seed,
+        )
+        for team in teams_result.scalars().all()
+    ]
 
 
 @router.post("", response_model=TournamentResponse, status_code=201)
