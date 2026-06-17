@@ -57,6 +57,7 @@ DEFAULT_OVERLAY_CONFIG = {
     "selected_player_id": "radiant-1",
     "selected_stats_mode": "full",
     "show_webcams": True,
+    "hud_mode": "full",
 }
 
 # In-memory overlay configs for MVP.

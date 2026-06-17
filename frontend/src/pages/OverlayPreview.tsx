@@ -4,6 +4,7 @@ import {
   getOverlayRequest,
   type BackendMatch,
   type BackendPlayerStats,
+  type HudMode,
   type HudStatsMode,
   type HudTheme,
   type OverlayConfig,
@@ -18,6 +19,7 @@ type HudOverlaySettings = {
   selectedPlayerId: string;
   selectedStatsMode: HudStatsMode;
   showWebcams: boolean;
+  hudMode: HudMode;
 };
 
 type HudPlayer = {
@@ -42,6 +44,7 @@ const DEFAULT_SETTINGS: HudOverlaySettings = {
   selectedPlayerId: "radiant-1",
   selectedStatsMode: "full",
   showWebcams: true,
+  hudMode: "full",
 };
 
 const FALLBACK_MATCH: BackendMatch = {
@@ -71,6 +74,7 @@ function overlayConfigToSettings(
     selectedPlayerId: config.selected_player_id ?? fallback.selectedPlayerId,
     selectedStatsMode: config.selected_stats_mode ?? fallback.selectedStatsMode,
     showWebcams: config.show_webcams ?? fallback.showWebcams,
+    hudMode: config.hud_mode ?? fallback.hudMode,
   };
 }
 
@@ -134,14 +138,13 @@ function mapStatsToHudPlayer(
   player: BackendPlayerStats,
   index: number,
   teamName: string,
-  playerId: string,
   cameraUrl?: string
 ): HudPlayer {
   const heroes = ["Invoker", "Mars", "Crystal Maiden", "Juggernaut", "Rubick"];
   const roles = ["Mid", "Offlane", "Support", "Carry", "Roam"];
 
   return {
-    id: playerId,
+    id: player.id,
     nickname: player.player_name,
     realName: player.player_name,
     team: teamName,
@@ -150,8 +153,8 @@ function mapStatsToHudPlayer(
     kills: player.goals,
     deaths: Math.max(0, player.red_cards),
     assists: player.assists,
-    netWorth: 4200 + player.shots * 450 + index * 380,
-    lastHits: 24 + player.shots_on_target * 4 + index * 5,
+    netWorth: player.shots,
+    lastHits: player.shots_on_target,
     cameraUrl,
   };
 }
@@ -328,7 +331,6 @@ function createHudPlayers(
             player,
             index,
             match.home_team,
-            `radiant-${index + 1}`,
             index === 0 ? settings.homeCameraUrl : undefined
           )
         )
@@ -341,7 +343,6 @@ function createHudPlayers(
             player,
             index,
             match.away_team,
-            `dire-${index + 1}`,
             index === 0 ? settings.awayCameraUrl : undefined
           )
         )
@@ -515,6 +516,46 @@ function FocusStats({
   );
 }
 
+function ScoreStrip({ match }: { match: BackendMatch }) {
+  return (
+    <div className="broadcast-score-strip">
+      <strong>{match.home_team}</strong>
+      <span>
+        {match.home_score} : {match.away_score}
+      </span>
+      <strong>{match.away_team}</strong>
+    </div>
+  );
+}
+
+function BroadcastTeamCard({
+  teamName,
+  players,
+  side,
+}: {
+  teamName: string;
+  players: HudPlayer[];
+  side: "radiant" | "dire";
+}) {
+  return (
+    <article className={`broadcast-team-card broadcast-team-${side}`}>
+      <div className="broadcast-team-logo">{getInitials(teamName)}</div>
+      <h2>{teamName}</h2>
+
+      <div className="broadcast-team-roster">
+        {players.map((player) => (
+          <div key={player.id}>
+            <strong>{player.nickname}</strong>
+            <span>
+              {player.role} / {player.hero}
+            </span>
+          </div>
+        ))}
+      </div>
+    </article>
+  );
+}
+
 function OverlayPreview() {
   const { matchId } = useParams();
   const location = useLocation();
@@ -578,6 +619,205 @@ function OverlayPreview() {
     radiantPlayers[0] ??
     direPlayers[0];
 
+  const renderFullHud = () => (
+    <>
+      <header className="hud-topline">
+        <div className="hud-team hud-team-radiant">
+          <div className="hud-logo">{getInitials(match.home_team)}</div>
+
+          <div>
+            <small>Radiant</small>
+            <strong>{match.home_team}</strong>
+          </div>
+        </div>
+
+        <div className="hud-score-core">
+          <span>{match.home_score}</span>
+
+          <div>
+            <strong>{formatTimer(match.timer_seconds)}</strong>
+            <small>{match.status.toUpperCase()}</small>
+          </div>
+
+          <span>{match.away_score}</span>
+        </div>
+
+        <div className="hud-team hud-team-dire">
+          <div>
+            <small>Dire</small>
+            <strong>{match.away_team}</strong>
+          </div>
+
+          <div className="hud-logo">{getInitials(match.away_team)}</div>
+        </div>
+      </header>
+
+      <div className="hud-map-strip">
+        <span>GAME 1</span>
+        <strong>DOTA 2 SHOWMATCH</strong>
+        <span>{settings.selectedStatsMode.toUpperCase()} STATS</span>
+      </div>
+
+      <Roster
+        title="Radiant roster"
+        players={radiantPlayers}
+        side="radiant"
+        selectedPlayerId={settings.selectedPlayerId}
+      />
+
+      <Roster
+        title="Dire roster"
+        players={direPlayers}
+        side="dire"
+        selectedPlayerId={settings.selectedPlayerId}
+      />
+
+      {focusedPlayer && (
+        <article className="hud-focus-card">
+          <div className="hud-focus-header">
+            <span>Selected player</span>
+            <strong>{focusedPlayer.team}</strong>
+          </div>
+
+          <div className="hud-focus-body">
+            <CameraFrame
+              cameraUrl={focusedPlayer.cameraUrl}
+              label={focusedPlayer.nickname}
+              disabled={!settings.showWebcams}
+            />
+
+            <div className="hud-focus-info">
+              <small>{focusedPlayer.realName}</small>
+              <h2>{focusedPlayer.nickname}</h2>
+              <p>
+                {focusedPlayer.role} · {focusedPlayer.hero}
+              </p>
+
+              <FocusStats
+                player={focusedPlayer}
+                mode={settings.selectedStatsMode}
+              />
+            </div>
+          </div>
+        </article>
+      )}
+
+      {settings.showWebcams && (
+        <section className="hud-webcam-pair">
+          <div>
+            <span>Radiant cam</span>
+            <CameraFrame
+              cameraUrl={settings.homeCameraUrl}
+              label={match.home_team}
+            />
+          </div>
+
+          <div>
+            <span>Dire cam</span>
+            <CameraFrame
+              cameraUrl={settings.awayCameraUrl}
+              label={match.away_team}
+            />
+          </div>
+        </section>
+      )}
+
+      <section className="hud-bottom-panel">
+        {allPlayers.slice(0, 6).map((player) => (
+          <div
+            className={`hud-stat-card ${
+              player.id === settings.selectedPlayerId
+                ? "hud-stat-card-active"
+                : ""
+            }`}
+            key={`stat-${player.id}`}
+          >
+            <small>{player.nickname}</small>
+            <strong>{formatNetWorth(player.netWorth)}</strong>
+            <span>{player.hero}</span>
+          </div>
+        ))}
+      </section>
+    </>
+  );
+
+  const renderPlayerMode = () => {
+    if (!focusedPlayer) {
+      return <div className="broadcast-mode-empty">NO PLAYER DATA</div>;
+    }
+
+    return (
+      <section className="broadcast-player-mode">
+        <ScoreStrip match={match} />
+
+        <article className="broadcast-player-card">
+          <div className="broadcast-player-camera">
+            <CameraFrame
+              cameraUrl={focusedPlayer.cameraUrl}
+              label={focusedPlayer.nickname}
+              disabled={!settings.showWebcams}
+            />
+          </div>
+
+          <div className="broadcast-player-info">
+            <span>{focusedPlayer.team}</span>
+            <h1>{focusedPlayer.nickname}</h1>
+            <p>
+              {focusedPlayer.role} / {focusedPlayer.hero}
+            </p>
+
+            <FocusStats
+              player={focusedPlayer}
+              mode={settings.selectedStatsMode}
+            />
+          </div>
+        </article>
+      </section>
+    );
+  };
+
+  const renderTeamsMode = () => (
+    <section className="broadcast-teams-mode">
+      <div className="broadcast-teams-title">
+        <h1>{match.home_team}</h1>
+        <span>VS</span>
+        <h1>{match.away_team}</h1>
+      </div>
+
+      <div className="broadcast-teams-grid">
+        <BroadcastTeamCard
+          teamName={match.home_team}
+          players={radiantPlayers}
+          side="radiant"
+        />
+
+        <BroadcastTeamCard
+          teamName={match.away_team}
+          players={direPlayers}
+          side="dire"
+        />
+      </div>
+    </section>
+  );
+
+  const renderPauseMode = () => (
+    <section className="broadcast-pause-mode">
+      <span className="broadcast-mode-kicker">StreamHUD</span>
+      <h1>PAUSE</h1>
+      <p>{match.home_team} vs {match.away_team}</p>
+      <ScoreStrip match={match} />
+      <small>{formatTimer(match.timer_seconds)}</small>
+    </section>
+  );
+
+  const renderOverlayMode = () => {
+    if (settings.hudMode === "player") return renderPlayerMode();
+    if (settings.hudMode === "teams") return renderTeamsMode();
+    if (settings.hudMode === "pause") return renderPauseMode();
+
+    return renderFullHud();
+  };
+
   return (
     <main
       className={`dota-hud-page dota-hud-${settings.theme} ${
@@ -592,124 +832,8 @@ function OverlayPreview() {
         </div>
       )}
 
-      <section className="dota-hud-stage">
-        <header className="hud-topline">
-          <div className="hud-team hud-team-radiant">
-            <div className="hud-logo">{getInitials(match.home_team)}</div>
-
-            <div>
-              <small>Radiant</small>
-              <strong>{match.home_team}</strong>
-            </div>
-          </div>
-
-          <div className="hud-score-core">
-            <span>{match.home_score}</span>
-
-            <div>
-              <strong>{formatTimer(match.timer_seconds)}</strong>
-              <small>{match.status.toUpperCase()}</small>
-            </div>
-
-            <span>{match.away_score}</span>
-          </div>
-
-          <div className="hud-team hud-team-dire">
-            <div>
-              <small>Dire</small>
-              <strong>{match.away_team}</strong>
-            </div>
-
-            <div className="hud-logo">{getInitials(match.away_team)}</div>
-          </div>
-        </header>
-
-        <div className="hud-map-strip">
-          <span>GAME 1</span>
-          <strong>DOTA 2 SHOWMATCH</strong>
-          <span>{settings.selectedStatsMode.toUpperCase()} STATS</span>
-        </div>
-
-        <Roster
-          title="Radiant roster"
-          players={radiantPlayers}
-          side="radiant"
-          selectedPlayerId={settings.selectedPlayerId}
-        />
-
-        <Roster
-          title="Dire roster"
-          players={direPlayers}
-          side="dire"
-          selectedPlayerId={settings.selectedPlayerId}
-        />
-
-        {focusedPlayer && (
-          <article className="hud-focus-card">
-            <div className="hud-focus-header">
-              <span>Selected player</span>
-              <strong>{focusedPlayer.team}</strong>
-            </div>
-
-            <div className="hud-focus-body">
-              <CameraFrame
-                cameraUrl={focusedPlayer.cameraUrl}
-                label={focusedPlayer.nickname}
-                disabled={!settings.showWebcams}
-              />
-
-              <div className="hud-focus-info">
-                <small>{focusedPlayer.realName}</small>
-                <h2>{focusedPlayer.nickname}</h2>
-                <p>
-                  {focusedPlayer.role} · {focusedPlayer.hero}
-                </p>
-
-                <FocusStats
-                  player={focusedPlayer}
-                  mode={settings.selectedStatsMode}
-                />
-              </div>
-            </div>
-          </article>
-        )}
-
-        {settings.showWebcams && (
-          <section className="hud-webcam-pair">
-            <div>
-              <span>Radiant cam</span>
-              <CameraFrame
-                cameraUrl={settings.homeCameraUrl}
-                label={match.home_team}
-              />
-            </div>
-
-            <div>
-              <span>Dire cam</span>
-              <CameraFrame
-                cameraUrl={settings.awayCameraUrl}
-                label={match.away_team}
-              />
-            </div>
-          </section>
-        )}
-
-        <section className="hud-bottom-panel">
-          {allPlayers.slice(0, 6).map((player) => (
-            <div
-              className={`hud-stat-card ${
-                player.id === settings.selectedPlayerId
-                  ? "hud-stat-card-active"
-                  : ""
-              }`}
-              key={`stat-${player.id}`}
-            >
-              <small>{player.nickname}</small>
-              <strong>{formatNetWorth(player.netWorth)}</strong>
-              <span>{player.hero}</span>
-            </div>
-          ))}
-        </section>
+      <section className={`dota-hud-stage hud-mode-${settings.hudMode}`}>
+        {renderOverlayMode()}
       </section>
     </main>
   );

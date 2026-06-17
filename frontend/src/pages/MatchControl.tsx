@@ -1,26 +1,19 @@
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import {
+  createPlayerStatsRequest,
   getGameStateRequest,
   getOverlayConfigRequest,
+  getPlayersRequest,
   updateOverlayConfigRequest,
   updateScoreRequest,
+  type BackendPlayerStats,
+  type HudMode,
   type HudStatsMode,
   type HudTheme,
   type OverlayConfig,
 } from "../api/client";
 import "./MatchControl.css";
-
-type Player = {
-  id: string;
-  label: string;
-  name: string;
-  profileId: string;
-  team: "radiant" | "dire";
-  nickname: string;
-  role: string;
-  hero: string;
-};
 
 type HudOverlaySettings = {
   homeCameraUrl: string;
@@ -29,16 +22,34 @@ type HudOverlaySettings = {
   selectedPlayerId: string;
   selectedStatsMode: HudStatsMode;
   showWebcams: boolean;
+  hudMode: HudMode;
 };
 
 const DEFAULT_HUD_SETTINGS: HudOverlaySettings = {
   homeCameraUrl: "",
   awayCameraUrl: "",
   theme: "red",
-  selectedPlayerId: "radiant-1",
+  selectedPlayerId: "",
   selectedStatsMode: "full",
   showWebcams: true,
+  hudMode: "full",
 };
+
+const DEMO_HOME_PLAYERS = [
+  { player_name: "Apex", goals: 14, assists: 2, red_cards: 0, shots: 104, shots_on_target: 126 },
+  { player_name: "Mars", goals: 0, assists: 1, red_cards: 0, shots: 72, shots_on_target: 82 },
+  { player_name: "Falcon", goals: 1, assists: 12, red_cards: 3, shots: 52, shots_on_target: 22 },
+  { player_name: "CoreOne", goals: 7, assists: 4, red_cards: 2, shots: 128, shots_on_target: 164 },
+  { player_name: "Rubick", goals: 2, assists: 10, red_cards: 4, shots: 61, shots_on_target: 38 },
+];
+
+const DEMO_AWAY_PLAYERS = [
+  { player_name: "Wolf", goals: 3, assists: 9, red_cards: 4, shots: 91, shots_on_target: 88 },
+  { player_name: "Hex", goals: 2, assists: 11, red_cards: 5, shots: 61, shots_on_target: 35 },
+  { player_name: "Blade", goals: 6, assists: 3, red_cards: 2, shots: 119, shots_on_target: 151 },
+  { player_name: "Nova", goals: 5, assists: 8, red_cards: 3, shots: 108, shots_on_target: 132 },
+  { player_name: "Shade", goals: 1, assists: 13, red_cards: 6, shots: 47, shots_on_target: 18 },
+];
 
 function getHudSettingsStorageKey(matchId: string) {
   return `streamhud-hud-settings-${matchId || "match-1"}`;
@@ -52,6 +63,7 @@ function overlayConfigToSettings(config: OverlayConfig): HudOverlaySettings {
     selectedPlayerId: config.selected_player_id,
     selectedStatsMode: config.selected_stats_mode,
     showWebcams: config.show_webcams,
+    hudMode: config.hud_mode ?? DEFAULT_HUD_SETTINGS.hudMode,
   };
 }
 
@@ -67,6 +79,7 @@ function settingsToOverlayConfig(settings: HudOverlaySettings): OverlayConfig {
     selected_player_id: settings.selectedPlayerId,
     selected_stats_mode: settings.selectedStatsMode,
     show_webcams: settings.showWebcams,
+    hud_mode: settings.hudMode,
   };
 }
 
@@ -96,38 +109,6 @@ function saveHudSettings(matchId: string, settings: HudOverlaySettings) {
   );
 }
 
-function createPlayers(team: "radiant" | "dire"): Player[] {
-  const radiantPlayers = [
-    { nickname: "Apex", role: "Mid", hero: "Invoker" },
-    { nickname: "Mars", role: "Offlane", hero: "Mars" },
-    { nickname: "Falcon", role: "Support", hero: "Crystal Maiden" },
-    { nickname: "CoreOne", role: "Carry", hero: "Juggernaut" },
-    { nickname: "Rubick", role: "Roam", hero: "Rubick" },
-  ];
-
-  const direPlayers = [
-    { nickname: "Wolf", role: "Offlane", hero: "Mars" },
-    { nickname: "Hex", role: "Roam", hero: "Rubick" },
-    { nickname: "Blade", role: "Carry", hero: "Phantom Assassin" },
-    { nickname: "Nova", role: "Mid", hero: "Lina" },
-    { nickname: "Shade", role: "Support", hero: "Disruptor" },
-  ];
-
-  const sourcePlayers = team === "radiant" ? radiantPlayers : direPlayers;
-  const prefix = team === "radiant" ? "radiant" : "dire";
-
-  return sourcePlayers.map((player, index) => ({
-    id: `${prefix}-${index + 1}`,
-    label: `Игрок ${index + 1}`,
-    name: player.nickname,
-    profileId: index === 0 ? "player-a1" : "player-a2",
-    team,
-    nickname: player.nickname,
-    role: player.role,
-    hero: player.hero,
-  }));
-}
-
 function getRoundLabel(roundName: string) {
   const normalizedRoundName = roundName.toLowerCase();
 
@@ -136,6 +117,30 @@ function getRoundLabel(roundName: string) {
   if (normalizedRoundName.includes("final")) return "Финал";
 
   return roundName;
+}
+
+function createPlayerDraft(
+  matchId: string,
+  team: "home" | "away",
+  player: (typeof DEMO_HOME_PLAYERS)[number]
+) {
+  return {
+    match_id: matchId,
+    team,
+    player_name: player.player_name,
+    goals: player.goals,
+    assists: player.assists,
+    yellow_cards: 0,
+    red_cards: player.red_cards,
+    shots: player.shots,
+    shots_on_target: player.shots_on_target,
+  };
+}
+
+function getTeamLabel(player: BackendPlayerStats, homeTeam: string, awayTeam: string) {
+  if (player.team === "home") return homeTeam;
+  if (player.team === "away") return awayTeam;
+  return player.team;
 }
 
 function MatchControl() {
@@ -150,27 +155,21 @@ function MatchControl() {
   const [tournamentId, setTournamentId] = useState<string | null>(null);
   const [roundName, setRoundName] = useState("Матч");
   const [backendMessage, setBackendMessage] = useState("");
+
   const [homeCameraUrl, setHomeCameraUrl] = useState("");
   const [awayCameraUrl, setAwayCameraUrl] = useState("");
   const [hudTheme, setHudTheme] = useState<HudTheme>("red");
-  const [selectedPlayerId, setSelectedPlayerId] = useState("radiant-1");
-  const [selectedStatsMode, setSelectedStatsMode] =
-    useState<HudStatsMode>("full");
+  const [selectedPlayerId, setSelectedPlayerId] = useState("");
+  const [selectedStatsMode, setSelectedStatsMode] = useState<HudStatsMode>("full");
   const [showWebcams, setShowWebcams] = useState(true);
+  const [hudMode, setHudMode] = useState<HudMode>("full");
 
-  const [teamAPlayers, setTeamAPlayers] = useState<Player[]>(
-    createPlayers("radiant")
-  );
-
-  const [teamBPlayers, setTeamBPlayers] = useState<Player[]>(
-    createPlayers("dire")
-  );
-
+  const [players, setPlayers] = useState<BackendPlayerStats[]>([]);
   const [savedMessage, setSavedMessage] = useState("");
 
-  const hudPlayerOptions = useMemo(() => {
-    return [...teamAPlayers, ...teamBPlayers];
-  }, [teamAPlayers, teamBPlayers]);
+  const selectedPlayerExists = useMemo(() => {
+    return players.some((player) => player.id === selectedPlayerId);
+  }, [players, selectedPlayerId]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -184,6 +183,7 @@ function MatchControl() {
       setSelectedPlayerId(localSettings.selectedPlayerId);
       setSelectedStatsMode(localSettings.selectedStatsMode);
       setShowWebcams(localSettings.showWebcams);
+      setHudMode(localSettings.hudMode);
 
       try {
         const backendConfig = await getOverlayConfigRequest(apiMatchId);
@@ -199,6 +199,7 @@ function MatchControl() {
         setSelectedPlayerId(backendSettings.selectedPlayerId);
         setSelectedStatsMode(backendSettings.selectedStatsMode);
         setShowWebcams(backendSettings.showWebcams);
+        setHudMode(backendSettings.hudMode);
         saveHudSettings(apiMatchId, backendSettings);
       } catch {
         if (!isCancelled) {
@@ -210,6 +211,56 @@ function MatchControl() {
     }
 
     loadHudSettings();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [apiMatchId]);
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    async function loadPlayers() {
+      try {
+        let loadedPlayers = await getPlayersRequest(apiMatchId);
+
+        if (loadedPlayers.length === 0) {
+          const createdPlayers = await Promise.all([
+            ...DEMO_HOME_PLAYERS.map((player) =>
+              createPlayerStatsRequest(
+                apiMatchId,
+                createPlayerDraft(apiMatchId, "home", player)
+              )
+            ),
+            ...DEMO_AWAY_PLAYERS.map((player) =>
+              createPlayerStatsRequest(
+                apiMatchId,
+                createPlayerDraft(apiMatchId, "away", player)
+              )
+            ),
+          ]);
+
+          loadedPlayers = createdPlayers;
+        }
+
+        if (isCancelled) {
+          return;
+        }
+
+        setPlayers(loadedPlayers);
+        setSelectedPlayerId((currentSelectedPlayerId) =>
+          loadedPlayers.some((player) => player.id === currentSelectedPlayerId)
+            ? currentSelectedPlayerId
+            : loadedPlayers[0]?.id || ""
+        );
+      } catch {
+        if (!isCancelled) {
+          setBackendMessage("Не удалось загрузить игроков для HUD.");
+        }
+      }
+    }
+
+    loadPlayers();
 
     return () => {
       isCancelled = true;
@@ -277,34 +328,22 @@ function MatchControl() {
     }
   };
 
-  const updatePlayerName = (
-    team: "A" | "B",
-    playerId: string,
-    newName: string
-  ) => {
-    const updatePlayer = (player: Player) =>
-      player.id === playerId
-        ? { ...player, name: newName, nickname: newName || player.nickname }
-        : player;
-
-    if (team === "A") {
-      setTeamAPlayers((players) => players.map(updatePlayer));
-      return;
-    }
-
-    setTeamBPlayers((players) => players.map(updatePlayer));
-  };
-
   const handleSave = async () => {
+    const safeSelectedPlayerId = selectedPlayerExists
+      ? selectedPlayerId
+      : players[0]?.id || selectedPlayerId;
+
     const nextSettings: HudOverlaySettings = {
       homeCameraUrl,
       awayCameraUrl,
       theme: hudTheme,
-      selectedPlayerId,
+      selectedPlayerId: safeSelectedPlayerId,
       selectedStatsMode,
       showWebcams,
+      hudMode,
     };
 
+    setSelectedPlayerId(safeSelectedPlayerId);
     saveHudSettings(apiMatchId, nextSettings);
 
     try {
@@ -403,86 +442,38 @@ function MatchControl() {
         </div>
       </section>
 
-      <section className="teams-grid">
-        <article className="team-panel team-panel-a">
-          <div className="team-panel-title">
-            <h3>Команда А - Состав</h3>
-          </div>
-
-          <div className="players-list">
-            {teamAPlayers.map((player) => (
-              <label key={player.id} className="player-row">
-                <span>{player.label}</span>
-
-                <input
-                  value={player.name}
-                  onChange={(event) =>
-                    updatePlayerName("A", player.id, event.target.value)
-                  }
-                  placeholder="Введите имя →"
-                />
-
-                <Link
-                  to={`/players/${player.profileId}`}
-                  className="player-profile-link"
-                >
-                  Профиль
-                </Link>
-              </label>
-            ))}
-          </div>
-        </article>
-
-        <article className="team-panel team-panel-b">
-          <div className="team-panel-title">
-            <h3>Команда Б - Состав</h3>
-          </div>
-
-          <div className="players-list">
-            {teamBPlayers.map((player) => (
-              <label key={player.id} className="player-row">
-                <span>{player.label}</span>
-
-                <input
-                  value={player.name}
-                  onChange={(event) =>
-                    updatePlayerName("B", player.id, event.target.value)
-                  }
-                  placeholder="Введите имя →"
-                />
-
-                <Link
-                  to={`/players/${player.profileId}`}
-                  className="player-profile-link"
-                >
-                  Профиль
-                </Link>
-              </label>
-            ))}
-          </div>
-        </article>
-      </section>
-
       <section id="hud-settings" className="hud-settings-panel">
         <div className="hud-settings-intro">
           <h3>Настройки Dota HUD</h3>
           <p>
-            Здесь оператор выбирает, кого и что показывать в overlay. После
-            сохранения настройки уходят на backend, поэтому OBS увидит изменения.
+            Здесь оператор выбирает режим overlay, игрока, статистику, тему и
+            webcam-блоки. OBS получает эти настройки с backend.
           </p>
         </div>
 
         <div className="hud-settings-grid">
+          <label>
+            <span>HUD mode</span>
+            <select
+              value={hudMode}
+              onChange={(event) => setHudMode(event.target.value as HudMode)}
+            >
+              <option value="full">Full HUD - игровой overlay</option>
+              <option value="player">Player Card - карточка игрока</option>
+              <option value="teams">Teams Intro - команды</option>
+              <option value="pause">Pause Screen - пауза</option>
+            </select>
+          </label>
+
           <label>
             <span>Игрок для player card</span>
             <select
               value={selectedPlayerId}
               onChange={(event) => setSelectedPlayerId(event.target.value)}
             >
-              {hudPlayerOptions.map((player) => (
+              {players.map((player) => (
                 <option key={player.id} value={player.id}>
-                  {player.team === "radiant" ? homeTeam : awayTeam} -{" "}
-                  {player.nickname} / {player.role}
+                  {getTeamLabel(player, homeTeam, awayTeam)} - {player.player_name}
                 </option>
               ))}
             </select>
@@ -547,7 +538,7 @@ function MatchControl() {
 
       <section className="match-control-footer">
         <button type="button" className="save-button" onClick={handleSave}>
-          Сохранить изменения
+          Сохранить настройки HUD
         </button>
 
         <Link to={`/overlay-preview/${apiMatchId}`} className="overlay-link">

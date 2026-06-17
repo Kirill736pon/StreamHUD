@@ -149,6 +149,13 @@ class OverlayConfig(BaseModel):
     selected_stats_mode: str = "full"
     show_webcams: bool = True
 
+    # Broadcast overlay mode:
+    # full - regular game HUD
+    # player - selected player card
+    # teams - teams intro
+    # pause - pause/waiting screen
+    hud_mode: str = "full"
+
 
 class OverlayData(BaseModel):
     match: MatchResponse
