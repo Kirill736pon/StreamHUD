@@ -81,8 +81,8 @@ function Login() {
 
         {errorMessage && <p className="login-error">{errorMessage}</p>}
 
-        <button type="submit" className="login-submit">
-          ВОЙТИ
+        <button type="submit" className="login-submit" disabled={isSubmitting}>
+          {isSubmitting ? "ВХОД..." : "ВОЙТИ"}
         </button>
 
         <button type="button" className="login-forgot">

@@ -1,0 +1,22 @@
+services:
+  backend:
+    build: ./backend
+    container_name: streamhud-backend
+    volumes:
+      - streamhud-data:/app/data
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ""
+    container_name: streamhud-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  streamhud-data:
