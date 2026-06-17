@@ -300,3 +300,18 @@
   color: #ffb36b;
   font-weight: 800;
 }
+.match-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.match-action {
+  cursor: pointer;
+  border: 1px solid rgba(0, 220, 255, 0.42);
+}
+
+.match-actions .match-action {
+  min-width: 104px;
+}

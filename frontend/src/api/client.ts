@@ -83,14 +83,53 @@ export type BackendPlayerStats = {
   shots_on_target: number;
 };
 
+export type PlayerStatsCreatePayload = {
+  match_id: string;
+  player_name: string;
+  team: "home" | "away" | string;
+  goals?: number;
+  assists?: number;
+  yellow_cards?: number;
+  red_cards?: number;
+  shots?: number;
+  shots_on_target?: number;
+};
+
+export type PlayerStatsUpdatePayload = Partial<
+  Pick<
+    BackendPlayerStats,
+    | "goals"
+    | "assists"
+    | "yellow_cards"
+    | "red_cards"
+    | "shots"
+    | "shots_on_target"
+  >
+>;
+
+export type HudTheme = "red" | "blue" | "gold";
+export type HudStatsMode = "full" | "combat" | "economy";
+export type HudMode = "full" | "player" | "teams" | "pause";
+
+export type OverlayConfig = {
+  show_score: boolean;
+  show_timer: boolean;
+  show_player_stats: boolean;
+  selected_player_ids: string[];
+  home_camera_url: string;
+  away_camera_url: string;
+  theme: HudTheme;
+  selected_player_id: string;
+  selected_stats_mode: HudStatsMode;
+  show_webcams: boolean;
+  hud_mode: HudMode;
+};
+
+export type OverlayConfigPayload = Partial<OverlayConfig>;
+
 export type OverlayData = {
   match: BackendMatch;
-  overlay_config: {
-    show_score: boolean;
-    show_timer: boolean;
-    show_player_stats: boolean;
-    selected_player_ids: string[];
-  };
+  overlay_config: OverlayConfig;
   player_stats: BackendPlayerStats[];
 };
 
@@ -98,6 +137,12 @@ export function loginRequest(username: string, password: string) {
   return request<LoginResponse>("/api/auth/login", {
     method: "POST",
     body: JSON.stringify({ username, password }),
+  });
+}
+
+export function logoutRequest() {
+  return request<{ success: boolean }>("/api/auth/logout", {
+    method: "POST",
   });
 }
 
@@ -119,12 +164,6 @@ export function createTournamentRequest(payload: TournamentCreatePayload) {
 export function deleteTournamentRequest(tournamentId: string) {
   return request<void>(`/api/tournaments/${tournamentId}`, {
     method: "DELETE",
-  });
-}
-
-export function logoutRequest() {
-  return request<{ success: boolean }>("/api/auth/logout", {
-    method: "POST",
   });
 }
 
@@ -168,9 +207,58 @@ export function updateTimerRequest(
   });
 }
 
+export function getPlayersRequest(matchId: string) {
+  return request<BackendPlayerStats[]>(`/api/matches/${matchId}/players`);
+}
+
+export function createPlayerStatsRequest(
+  matchId: string,
+  payload: PlayerStatsCreatePayload
+) {
+  return request<BackendPlayerStats>(`/api/matches/${matchId}/players`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updatePlayerStatsRequest(
+  matchId: string,
+  playerId: string,
+  payload: PlayerStatsUpdatePayload
+) {
+  return request<BackendPlayerStats>(
+    `/api/matches/${matchId}/players/${playerId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function deletePlayerStatsRequest(matchId: string, playerId: string) {
+  return request<void>(`/api/matches/${matchId}/players/${playerId}`, {
+    method: "DELETE",
+  });
+}
+
 export function getOverlayRequest(matchId: string) {
   return request<OverlayData>(`/api/matches/${matchId}/overlay`);
 }
+
+export function getOverlayConfigRequest(matchId: string) {
+  return request<OverlayConfig>(`/api/matches/${matchId}/overlay/config`);
+}
+
+export function updateOverlayConfigRequest(
+  matchId: string,
+  payload: OverlayConfigPayload
+) {
+  return request<OverlayConfig>(`/api/matches/${matchId}/overlay/config`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
 export type BracketTeam = {
   id: string;
   name: string;

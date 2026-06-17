@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from datetime import datetime
 from typing import Optional
 
@@ -15,7 +15,8 @@ class LoginResponse(BaseModel):
     username: Optional[str] = None
     message: Optional[str] = None
 
- # --- Tournament ---
+
+# --- Tournament ---
 
 class TournamentCreate(BaseModel):
     title: str
@@ -36,7 +37,7 @@ class TournamentResponse(BaseModel):
     status: str
     date_range: str
     teams_count: int
-    matches_count: int   
+    matches_count: int
 
 
 # --- Match ---
@@ -136,14 +137,31 @@ class PlayerStatsResponse(BaseModel):
 class OverlayConfig(BaseModel):
     show_score: bool = True
     show_timer: bool = True
-    show_player_stats: bool = False
-    selected_player_ids: list[str] = []
+    show_player_stats: bool = True
+    selected_player_ids: list[str] = Field(default_factory=list)
+
+    # HUD settings used by OBS overlay.
+    # Stored on backend so OBS and browser share one state.
+    home_camera_url: str = ""
+    away_camera_url: str = ""
+    theme: str = "red"
+    selected_player_id: str = "radiant-1"
+    selected_stats_mode: str = "full"
+    show_webcams: bool = True
+
+    # Broadcast overlay mode:
+    # full - regular game HUD
+    # player - selected player card
+    # teams - teams intro
+    # pause - pause/waiting screen
+    hud_mode: str = "full"
 
 
 class OverlayData(BaseModel):
     match: MatchResponse
     overlay_config: OverlayConfig
     player_stats: list[PlayerStatsResponse]
+
 
 # --- Tournament Bracket ---
 

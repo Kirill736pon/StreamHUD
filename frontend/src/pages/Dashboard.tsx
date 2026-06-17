@@ -312,9 +312,6 @@ function Dashboard() {
                     Открыть матчи
                   </Link>
 
-                  <Link to="/overlay-preview" className="secondary-link">
-                    Оверлей
-                  </Link>
 
                   <button
                     type="button"

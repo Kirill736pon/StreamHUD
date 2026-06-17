@@ -21,6 +21,13 @@ def _match_to_response(m: Match) -> MatchResponse:
         sport=m.sport,
         created_at=m.created_at,
         start_time=m.start_time,
+        tournament_id=m.tournament_id,
+        bracket_id=m.bracket_id,
+        round_index=m.round_index,
+        round_name=m.round_name,
+        bracket_order=m.bracket_order,
+        next_match_id=m.next_match_id,
+        next_match_slot=m.next_match_slot,
     )
 
 
@@ -39,24 +46,46 @@ def _player_to_response(ps: PlayerStats) -> PlayerStatsResponse:
     )
 
 
-# In-memory overlay configs (per match_id)
+DEFAULT_OVERLAY_CONFIG = {
+    "show_score": True,
+    "show_timer": True,
+    "show_player_stats": True,
+    "selected_player_ids": [],
+    "home_camera_url": "",
+    "away_camera_url": "",
+    "theme": "red",
+    "selected_player_id": "radiant-1",
+    "selected_stats_mode": "full",
+    "show_webcams": True,
+    "hud_mode": "full",
+}
+
+# In-memory overlay configs for MVP.
+# This is shared by browser and OBS while backend is running.
 _overlay_configs: dict[str, dict] = {}
 
 
-@router.get("", response_model=OverlayData)
-async def get_overlay(match_id: str, db: AsyncSession = Depends(get_db)):
+def _get_config(match_id: str) -> dict:
+    if match_id not in _overlay_configs:
+        _overlay_configs[match_id] = DEFAULT_OVERLAY_CONFIG.copy()
+
+    return _overlay_configs[match_id]
+
+
+async def _get_match_or_404(match_id: str, db: AsyncSession) -> Match:
     result = await db.execute(select(Match).where(Match.id == match_id))
     match = result.scalar_one_or_none()
 
     if not match:
         raise HTTPException(status_code=404, detail="Match not found")
 
-    config = _overlay_configs.get(match_id, {
-        "show_score": True,
-        "show_timer": True,
-        "show_player_stats": False,
-        "selected_player_ids": [],
-    })
+    return match
+
+
+@router.get("", response_model=OverlayData)
+async def get_overlay(match_id: str, db: AsyncSession = Depends(get_db)):
+    match = await _get_match_or_404(match_id, db)
+    config = _get_config(match_id)
 
     player_result = await db.execute(
         select(PlayerStats).where(PlayerStats.match_id == match_id)
@@ -74,22 +103,19 @@ async def get_overlay(match_id: str, db: AsyncSession = Depends(get_db)):
     )
 
 
+@router.get("/config", response_model=OverlayConfig)
+async def get_overlay_config(match_id: str, db: AsyncSession = Depends(get_db)):
+    await _get_match_or_404(match_id, db)
+    return OverlayConfig(**_get_config(match_id))
+
+
 @router.patch("/config", response_model=OverlayConfig)
 async def update_overlay_config(
     match_id: str, data: OverlayConfig, db: AsyncSession = Depends(get_db)
 ):
-    result = await db.execute(select(Match).where(Match.id == match_id))
-    match = result.scalar_one_or_none()
+    await _get_match_or_404(match_id, db)
 
-    if not match:
-        raise HTTPException(status_code=404, detail="Match not found")
-
-    config = _overlay_configs.get(match_id, {
-        "show_score": True,
-        "show_timer": True,
-        "show_player_stats": False,
-        "selected_player_ids": [],
-    })
+    config = _get_config(match_id)
     config.update(data.model_dump(exclude_unset=True))
     _overlay_configs[match_id] = config
 
