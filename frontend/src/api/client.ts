@@ -42,6 +42,12 @@ export type BackendTournament = {
 
 export type MatchStatus = "scheduled" | "live" | "paused" | "finished";
 
+export type BackendTeam = {
+  id: string;
+  name: string;
+  seed: number;
+};
+
 export type TournamentCreatePayload = {
   title: string;
   team_names: string[];
@@ -78,6 +84,16 @@ export type MatchUpdatePayload = Partial<{
   status: MatchStatus | string;
   sport: string;
 }>;
+
+export type MatchCreatePayload = {
+  home_team: string;
+  away_team: string;
+  tournament_id?: string;
+  round_name?: string;
+  start_time?: string | null;
+  sport?: string;
+  match_format?: "BO1" | "BO3";
+};
 
 export type BackendPlayerStats = {
   id: string;
@@ -163,6 +179,10 @@ export function getTournamentRequest(tournamentId: string) {
   return request<BackendTournament>(`/api/tournaments/${tournamentId}`);
 }
 
+export function getTournamentTeamsRequest(tournamentId: string) {
+  return request<BackendTeam[]>(`/api/tournaments/${tournamentId}/teams`);
+}
+
 export function createTournamentRequest(payload: TournamentCreatePayload) {
   return request<BackendTournament>("/api/tournaments", {
     method: "POST",
@@ -180,8 +200,21 @@ export function getMatchesRequest() {
   return request<BackendMatch[]>("/api/matches");
 }
 
+export function getTournamentMatchesRequest(tournamentId: string) {
+  return request<BackendMatch[]>(
+    `/api/matches?tournament_id=${encodeURIComponent(tournamentId)}`
+  );
+}
+
 export function getMatchRequest(matchId: string) {
   return request<BackendMatch>(`/api/matches/${matchId}`);
+}
+
+export function createMatchRequest(payload: MatchCreatePayload) {
+  return request<BackendMatch>("/api/matches", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }
 
 export function updateMatchRequest(
@@ -316,5 +349,14 @@ export type TournamentBracketData = {
 export function getTournamentBracketRequest(tournamentId: string) {
   return request<TournamentBracketData>(
     `/api/tournaments/${tournamentId}/bracket`
+  );
+}
+
+export function generateDemoBracketRequest(tournamentId: string) {
+  return request<TournamentBracketData>(
+    `/api/tournaments/${tournamentId}/bracket/demo`,
+    {
+      method: "POST",
+    }
   );
 }
