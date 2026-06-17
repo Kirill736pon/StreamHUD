@@ -42,6 +42,7 @@
 
 .dota-hud-stage {
   position: relative;
+  box-sizing: border-box;
   overflow: hidden;
 }
 
@@ -525,6 +526,286 @@
   background: linear-gradient(135deg, #ffb13d, #ff5b2e);
 }
 
+.hud-mode-player,
+.hud-mode-teams,
+.hud-mode-pause {
+  display: grid;
+  place-items: center;
+  padding: 42px;
+}
+
+.dota-hud-clean .hud-mode-player,
+.dota-hud-clean .hud-mode-teams,
+.dota-hud-clean .hud-mode-pause {
+  padding: 64px;
+}
+
+.broadcast-mode-kicker {
+  color: #f9d08a;
+  font-size: 14px;
+  font-weight: 950;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+
+.broadcast-mode-empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: #ffffff;
+}
+
+.broadcast-player-mode,
+.broadcast-teams-mode,
+.broadcast-pause-mode {
+  position: relative;
+  z-index: 3;
+  width: min(1180px, 100%);
+  display: grid;
+  gap: 28px;
+}
+
+.broadcast-player-mode {
+  align-items: center;
+}
+
+.broadcast-player-card {
+  display: grid;
+  grid-template-columns: 420px minmax(0, 1fr);
+  gap: 28px;
+  padding: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 12% 16%, rgba(255, 76, 32, 0.24), transparent 34%),
+    radial-gradient(circle at 86% 30%, rgba(126, 66, 255, 0.24), transparent 36%),
+    rgba(8, 8, 12, 0.86);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 30px 80px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(14px);
+}
+
+.broadcast-player-camera .hud-camera,
+.broadcast-player-camera .hud-camera-placeholder {
+  border-radius: 22px;
+}
+
+.broadcast-player-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.broadcast-player-info > span {
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 14px;
+  font-weight: 950;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.broadcast-player-info h1 {
+  margin: 14px 0 0;
+  color: #ffffff;
+  font-size: clamp(64px, 8vw, 128px);
+  line-height: 0.88;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.broadcast-player-info p {
+  margin: 18px 0 26px;
+  color: #f9d08a;
+  font-size: 28px;
+  font-weight: 950;
+  text-transform: uppercase;
+}
+
+.broadcast-score-strip {
+  min-height: 74px;
+  display: grid;
+  grid-template-columns: 1fr 180px 1fr;
+  align-items: center;
+  gap: 20px;
+  padding: 0 26px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(8, 8, 12, 0.82);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(12px);
+}
+
+.broadcast-score-strip strong {
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 950;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.broadcast-score-strip strong:last-child {
+  text-align: right;
+}
+
+.broadcast-score-strip span {
+  color: #f9d08a;
+  font-size: 40px;
+  font-weight: 950;
+  text-align: center;
+}
+
+.broadcast-teams-title {
+  display: grid;
+  grid-template-columns: 1fr 140px 1fr;
+  align-items: center;
+  gap: 24px;
+  text-align: center;
+}
+
+.broadcast-teams-title h1 {
+  margin: 0;
+  color: #ffffff;
+  font-size: clamp(42px, 5vw, 82px);
+  line-height: 0.95;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.broadcast-teams-title span {
+  color: #f9d08a;
+  font-size: 52px;
+  font-weight: 950;
+}
+
+.broadcast-teams-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 26px;
+}
+
+.broadcast-team-card {
+  min-height: 500px;
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: 18px;
+  padding: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 28px;
+  background: rgba(8, 8, 12, 0.84);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 30px 80px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(14px);
+}
+
+.broadcast-team-radiant {
+  background:
+    radial-gradient(circle at top left, rgba(255, 76, 32, 0.22), transparent 36%),
+    rgba(8, 8, 12, 0.84);
+}
+
+.broadcast-team-dire {
+  background:
+    radial-gradient(circle at top right, rgba(126, 66, 255, 0.24), transparent 36%),
+    rgba(8, 8, 12, 0.84);
+}
+
+.broadcast-team-logo {
+  width: 86px;
+  height: 86px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #ff3b22, #ffb84f);
+  color: #ffffff;
+  font-size: 28px;
+  font-weight: 950;
+}
+
+.broadcast-team-dire .broadcast-team-logo {
+  background: linear-gradient(135deg, #7e42ff, #25d7ff);
+}
+
+.broadcast-team-card h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 36px;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.broadcast-team-roster {
+  display: grid;
+  gap: 10px;
+}
+
+.broadcast-team-roster div {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.065);
+}
+
+.broadcast-team-roster strong {
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 950;
+}
+
+.broadcast-team-roster span {
+  color: rgba(255, 255, 255, 0.56);
+  font-size: 13px;
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+.broadcast-pause-mode {
+  width: min(1000px, 100%);
+  justify-items: center;
+  text-align: center;
+  padding: 60px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 34px;
+  background:
+    radial-gradient(circle at 50% 12%, rgba(255, 189, 98, 0.16), transparent 38%),
+    rgba(8, 8, 12, 0.86);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 30px 80px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(14px);
+}
+
+.broadcast-pause-mode h1 {
+  margin: 0;
+  color: #ffffff;
+  font-size: clamp(92px, 14vw, 190px);
+  line-height: 0.84;
+  letter-spacing: 0;
+}
+
+.broadcast-pause-mode p {
+  margin: 0;
+  color: #f9d08a;
+  font-size: 30px;
+  font-weight: 950;
+  text-transform: uppercase;
+}
+
+.broadcast-pause-mode small {
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 24px;
+  font-weight: 950;
+}
+
 @media (max-width: 1100px) {
   .dota-hud-preview {
     overflow: auto;
@@ -554,5 +835,29 @@
 
   .dota-hud-preview .hud-bottom-panel {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  .dota-hud-preview .broadcast-player-mode,
+  .dota-hud-preview .broadcast-teams-mode,
+  .dota-hud-preview .broadcast-pause-mode {
+    width: auto;
+    margin: 24px;
+  }
+
+  .dota-hud-preview .broadcast-player-card,
+  .dota-hud-preview .broadcast-teams-grid,
+  .dota-hud-preview .broadcast-teams-title {
+    grid-template-columns: 1fr;
+  }
+
+  .dota-hud-preview .broadcast-score-strip {
+    grid-template-columns: 1fr;
+    border-radius: 22px;
+    padding: 18px;
+  }
+
+  .dota-hud-preview .broadcast-score-strip strong,
+  .dota-hud-preview .broadcast-score-strip strong:last-child {
+    text-align: center;
   }
 }

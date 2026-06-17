@@ -83,8 +83,33 @@ export type BackendPlayerStats = {
   shots_on_target: number;
 };
 
+export type PlayerStatsCreatePayload = {
+  match_id: string;
+  player_name: string;
+  team: "home" | "away" | string;
+  goals?: number;
+  assists?: number;
+  yellow_cards?: number;
+  red_cards?: number;
+  shots?: number;
+  shots_on_target?: number;
+};
+
+export type PlayerStatsUpdatePayload = Partial<
+  Pick<
+    BackendPlayerStats,
+    | "goals"
+    | "assists"
+    | "yellow_cards"
+    | "red_cards"
+    | "shots"
+    | "shots_on_target"
+  >
+>;
+
 export type HudTheme = "red" | "blue" | "gold";
 export type HudStatsMode = "full" | "combat" | "economy";
+export type HudMode = "full" | "player" | "teams" | "pause";
 
 export type OverlayConfig = {
   show_score: boolean;
@@ -97,6 +122,7 @@ export type OverlayConfig = {
   selected_player_id: string;
   selected_stats_mode: HudStatsMode;
   show_webcams: boolean;
+  hud_mode: HudMode;
 };
 
 export type OverlayConfigPayload = Partial<OverlayConfig>;
@@ -111,6 +137,12 @@ export function loginRequest(username: string, password: string) {
   return request<LoginResponse>("/api/auth/login", {
     method: "POST",
     body: JSON.stringify({ username, password }),
+  });
+}
+
+export function logoutRequest() {
+  return request<{ success: boolean }>("/api/auth/logout", {
+    method: "POST",
   });
 }
 
@@ -132,12 +164,6 @@ export function createTournamentRequest(payload: TournamentCreatePayload) {
 export function deleteTournamentRequest(tournamentId: string) {
   return request<void>(`/api/tournaments/${tournamentId}`, {
     method: "DELETE",
-  });
-}
-
-export function logoutRequest() {
-  return request<{ success: boolean }>("/api/auth/logout", {
-    method: "POST",
   });
 }
 
@@ -178,6 +204,40 @@ export function updateTimerRequest(
       action,
       seconds,
     }),
+  });
+}
+
+export function getPlayersRequest(matchId: string) {
+  return request<BackendPlayerStats[]>(`/api/matches/${matchId}/players`);
+}
+
+export function createPlayerStatsRequest(
+  matchId: string,
+  payload: PlayerStatsCreatePayload
+) {
+  return request<BackendPlayerStats>(`/api/matches/${matchId}/players`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updatePlayerStatsRequest(
+  matchId: string,
+  playerId: string,
+  payload: PlayerStatsUpdatePayload
+) {
+  return request<BackendPlayerStats>(
+    `/api/matches/${matchId}/players/${playerId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function deletePlayerStatsRequest(matchId: string, playerId: string) {
+  return request<void>(`/api/matches/${matchId}/players/${playerId}`, {
+    method: "DELETE",
   });
 }
 
