@@ -67,12 +67,12 @@ function MatchCard({ match }: { match: BracketMatch }) {
         </div>
 
         <div className="match-actions">
-          <Link to={`/match-control/${match.id}`} className="match-action orange">
-            Управлять
+          <Link to={`/overlay-preview/${match.id}`} className="match-action">
+            Оверлей
           </Link>
 
-          <Link to={`/match-control/${match.id}#hud-settings`} className="match-action">
-            Оверлей
+          <Link to={`/match-control/${match.id}`} className="match-action orange">
+            Настройка
           </Link>
         </div>
       </div>
@@ -86,13 +86,11 @@ function MatchList() {
 
   const [bracketData, setBracketData] =
     useState<TournamentBracketData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(Boolean(tournamentId));
   const [bracketError, setBracketError] = useState("");
 
   useEffect(() => {
     if (!tournamentId) {
-      setBracketError("Не указан tournamentId");
-      setIsLoading(false);
       return;
     }
 
@@ -131,6 +129,9 @@ function MatchList() {
     () => bracketData?.rounds.flatMap((round) => round.matches) ?? [],
     [bracketData]
   );
+  const viewBracketError = tournamentId ? bracketError : "Не указан tournamentId";
+  const viewIsLoading = Boolean(tournamentId) && isLoading;
+  const visibleBracketData = tournamentId ? bracketData : null;
 
   const leftMatches = allMatches.filter((match) => match.round_index === 1);
   const rightMatches = allMatches.filter((match) => match.round_index > 1);
@@ -143,8 +144,8 @@ function MatchList() {
             <p className="match-list-kicker">Админ-панель StreamHUD</p>
             <h1>Матчи турнира</h1>
             <p className="match-list-subtitle">
-              {bracketData
-                ? `${bracketData.tournament_title} / ${bracketData.teams.length} команд`
+              {visibleBracketData
+                ? `${visibleBracketData.tournament_title} / ${visibleBracketData.teams.length} команд`
                 : "Загрузка турнира..."}
             </p>
           </div>
@@ -158,17 +159,17 @@ function MatchList() {
           </button>
         </header>
 
-        {isLoading && (
+        {viewIsLoading && (
           <section className="bracket-empty-state">Загружаем матчи...</section>
         )}
 
-        {!isLoading && bracketError && (
+        {!viewIsLoading && viewBracketError && (
           <section className="bracket-empty-state">
-            <p>{bracketError}</p>
+            <p>{viewBracketError}</p>
           </section>
         )}
 
-        {!isLoading && bracketData && (
+        {!viewIsLoading && visibleBracketData && (
           <>
             <section className="match-list-content">
               <div className="match-column match-column-cyan">
@@ -196,7 +197,7 @@ function MatchList() {
               </div>
             </section>
 
-            <TournamentBracket data={bracketData} />
+            <TournamentBracket data={visibleBracketData} />
           </>
         )}
       </section>

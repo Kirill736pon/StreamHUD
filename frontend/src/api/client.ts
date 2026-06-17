@@ -40,6 +40,8 @@ export type BackendTournament = {
   matches_count: number;
 };
 
+export type MatchStatus = "scheduled" | "live" | "paused" | "finished";
+
 export type TournamentCreatePayload = {
   title: string;
   team_names: string[];
@@ -56,7 +58,7 @@ export type BackendMatch = {
   away_team: string;
   home_score: number;
   away_score: number;
-  status: string;
+  status: MatchStatus | string;
   timer_seconds: number;
   sport: string;
   created_at: string;
@@ -69,6 +71,13 @@ export type BackendMatch = {
   next_match_id?: string | null;
   next_match_slot?: string | null;
 };
+
+export type MatchUpdatePayload = Partial<{
+  home_team: string;
+  away_team: string;
+  status: MatchStatus | string;
+  sport: string;
+}>;
 
 export type BackendPlayerStats = {
   id: string;
@@ -175,6 +184,16 @@ export function getMatchRequest(matchId: string) {
   return request<BackendMatch>(`/api/matches/${matchId}`);
 }
 
+export function updateMatchRequest(
+  matchId: string,
+  payload: MatchUpdatePayload
+) {
+  return request<BackendMatch>(`/api/matches/${matchId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
 export function getGameStateRequest(matchId: string) {
   return request<BackendMatch>(`/api/matches/${matchId}/game`);
 }
@@ -274,7 +293,7 @@ export type BracketMatch = {
   away_team: string;
   home_score: number;
   away_score: number;
-  status: string;
+  status: MatchStatus | string;
   winner_team?: string | null;
   start_time?: string | null;
 };

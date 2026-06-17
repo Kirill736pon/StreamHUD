@@ -197,6 +197,11 @@
   color: #c2cad6;
 }
 
+.status-paused {
+  background: rgba(255, 155, 68, 0.13);
+  color: #ffb36b;
+}
+
 .match-date {
   display: flex;
   align-items: center;

@@ -1,12 +1,16 @@
-import { Link, useLocation, useParams } from "react-router-dom";
-import { useEffect, useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  type BackendMatch,
   createPlayerStatsRequest,
   getGameStateRequest,
   getOverlayConfigRequest,
   getPlayersRequest,
+  type MatchStatus,
   updateOverlayConfigRequest,
+  updateMatchRequest,
   updateScoreRequest,
+  updateTimerRequest,
   type BackendPlayerStats,
   type HudMode,
   type HudStatsMode,
@@ -34,6 +38,44 @@ const DEFAULT_HUD_SETTINGS: HudOverlaySettings = {
   showWebcams: true,
   hudMode: "full",
 };
+
+const MATCH_STATUS_OPTIONS: { value: MatchStatus; label: string }[] = [
+  { value: "scheduled", label: "Scheduled" },
+  { value: "live", label: "Live" },
+  { value: "paused", label: "Paused" },
+  { value: "finished", label: "Finished" },
+];
+
+function normalizeMatchStatus(status: string): MatchStatus {
+  if (
+    status === "scheduled" ||
+    status === "live" ||
+    status === "paused" ||
+    status === "finished"
+  ) {
+    return status;
+  }
+
+  return "scheduled";
+}
+
+function getStatusLabel(status: MatchStatus) {
+  if (status === "live") return "В эфире";
+  if (status === "paused") return "Пауза";
+  if (status === "finished") return "Завершён";
+  return "Запланирован";
+}
+
+function formatTimer(totalSeconds: number) {
+  const safeSeconds = Math.max(0, totalSeconds);
+  const minutes = Math.floor(safeSeconds / 60);
+  const seconds = safeSeconds % 60;
+
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(
+    2,
+    "0"
+  )}`;
+}
 
 const DEMO_HOME_PLAYERS = [
   { player_name: "Apex", goals: 14, assists: 2, red_cards: 0, shots: 104, shots_on_target: 126 },
@@ -145,16 +187,19 @@ function getTeamLabel(player: BackendPlayerStats, homeTeam: string, awayTeam: st
 
 function MatchControl() {
   const { matchId } = useParams();
-  const location = useLocation();
   const apiMatchId = matchId || "match-1";
+  const timerSecondsRef = useRef(0);
 
   const [homeTeam, setHomeTeam] = useState("Команда 1");
   const [awayTeam, setAwayTeam] = useState("Команда 2");
   const [scoreA, setScoreA] = useState(0);
   const [scoreB, setScoreB] = useState(0);
+  const [matchStatus, setMatchStatus] = useState<MatchStatus>("scheduled");
+  const [timerSeconds, setTimerSeconds] = useState(0);
   const [tournamentId, setTournamentId] = useState<string | null>(null);
   const [roundName, setRoundName] = useState("Матч");
   const [backendMessage, setBackendMessage] = useState("");
+  const [isSavingMatchState, setIsSavingMatchState] = useState(false);
 
   const [homeCameraUrl, setHomeCameraUrl] = useState("");
   const [awayCameraUrl, setAwayCameraUrl] = useState("");
@@ -170,6 +215,28 @@ function MatchControl() {
   const selectedPlayerExists = useMemo(() => {
     return players.some((player) => player.id === selectedPlayerId);
   }, [players, selectedPlayerId]);
+
+  const winnerPrediction = useMemo(() => {
+    if (scoreA === scoreB) {
+      return null;
+    }
+
+    return scoreA > scoreB ? homeTeam : awayTeam;
+  }, [awayTeam, homeTeam, scoreA, scoreB]);
+
+  const canFinishMatch = Boolean(winnerPrediction);
+
+  const applyMatchState = useCallback((backendMatch: BackendMatch) => {
+    setHomeTeam(backendMatch.home_team);
+    setAwayTeam(backendMatch.away_team);
+    setScoreA(backendMatch.home_score);
+    setScoreB(backendMatch.away_score);
+    setMatchStatus(normalizeMatchStatus(backendMatch.status));
+    setTimerSeconds(backendMatch.timer_seconds);
+    timerSecondsRef.current = backendMatch.timer_seconds;
+    setTournamentId(backendMatch.tournament_id || null);
+    setRoundName(getRoundLabel(backendMatch.round_name || "Матч"));
+  }, []);
 
   useEffect(() => {
     let isCancelled = false;
@@ -268,19 +335,6 @@ function MatchControl() {
   }, [apiMatchId]);
 
   useEffect(() => {
-    if (location.hash !== "#hud-settings") {
-      return;
-    }
-
-    window.setTimeout(() => {
-      document.getElementById("hud-settings")?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    }, 100);
-  }, [location.hash]);
-
-  useEffect(() => {
     let isCancelled = false;
 
     async function loadMatchFromBackend() {
@@ -291,12 +345,7 @@ function MatchControl() {
           return;
         }
 
-        setHomeTeam(backendMatch.home_team);
-        setAwayTeam(backendMatch.away_team);
-        setScoreA(backendMatch.home_score);
-        setScoreB(backendMatch.away_score);
-        setTournamentId(backendMatch.tournament_id || null);
-        setRoundName(getRoundLabel(backendMatch.round_name || "Матч"));
+        applyMatchState(backendMatch);
         setBackendMessage("");
       } catch {
         if (!isCancelled) {
@@ -310,7 +359,45 @@ function MatchControl() {
     return () => {
       isCancelled = true;
     };
-  }, [apiMatchId]);
+  }, [apiMatchId, applyMatchState]);
+
+  useEffect(() => {
+    timerSecondsRef.current = timerSeconds;
+  }, [timerSeconds]);
+
+  useEffect(() => {
+    if (matchStatus !== "live") {
+      return;
+    }
+
+    const intervalId = window.setInterval(() => {
+      setTimerSeconds((currentSeconds) => {
+        const nextSeconds = currentSeconds + 1;
+        timerSecondsRef.current = nextSeconds;
+        return nextSeconds;
+      });
+    }, 1000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [matchStatus]);
+
+  useEffect(() => {
+    if (matchStatus !== "live") {
+      return;
+    }
+
+    const intervalId = window.setInterval(() => {
+      updateTimerRequest(apiMatchId, "set", timerSecondsRef.current).catch(
+        () => undefined
+      );
+    }, 5000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [apiMatchId, matchStatus]);
 
   const score = useMemo(() => {
     return `[${scoreA} : ${scoreB}]`;
@@ -326,6 +413,142 @@ function MatchControl() {
     } catch {
       setBackendMessage("Счёт изменён на странице, но не сохранился на сервере");
     }
+  };
+
+  const updateBackendStatus = async (nextStatus: MatchStatus) => {
+    setIsSavingMatchState(true);
+    setMatchStatus(nextStatus);
+
+    try {
+      if (matchStatus === "live") {
+        await updateTimerRequest(apiMatchId, "set", timerSecondsRef.current);
+      }
+
+      const updatedMatch = await updateMatchRequest(apiMatchId, {
+        status: nextStatus,
+      });
+
+      applyMatchState({
+        ...updatedMatch,
+        timer_seconds:
+          matchStatus === "live"
+            ? timerSecondsRef.current
+            : updatedMatch.timer_seconds,
+      });
+      setBackendMessage(`Статус матча сохранён: ${getStatusLabel(nextStatus)}`);
+    } catch {
+      setBackendMessage(
+        "Статус изменён на странице, но не сохранился на сервере"
+      );
+    } finally {
+      setIsSavingMatchState(false);
+    }
+  };
+
+  const handleTimerAction = async (action: "start" | "pause" | "reset") => {
+    setIsSavingMatchState(true);
+
+    if (action === "start") {
+      setMatchStatus("live");
+    }
+
+    if (action === "pause") {
+      setMatchStatus("paused");
+    }
+
+    if (action === "reset") {
+      setTimerSeconds(0);
+      timerSecondsRef.current = 0;
+    }
+
+    try {
+      if (action === "pause") {
+        await updateTimerRequest(apiMatchId, "set", timerSecondsRef.current);
+      }
+
+      const updatedMatch = await updateTimerRequest(apiMatchId, action);
+      const localTimerSeconds =
+        action === "pause" ? timerSecondsRef.current : updatedMatch.timer_seconds;
+
+      applyMatchState({
+        ...updatedMatch,
+        timer_seconds: localTimerSeconds,
+      });
+
+      if (action === "start") {
+        setBackendMessage("Таймер запущен");
+      } else if (action === "pause") {
+        setBackendMessage("Таймер поставлен на паузу");
+      } else {
+        setBackendMessage("Таймер сброшен");
+      }
+    } catch {
+      setBackendMessage(
+        "Таймер изменён на странице, но не сохранился на сервере"
+      );
+    } finally {
+      setIsSavingMatchState(false);
+    }
+  };
+
+  const handleFinishMatch = async () => {
+    if (!winnerPrediction) {
+      setBackendMessage(
+        "Чтобы закончить матч, нужен разный счёт для автоматического победителя"
+      );
+      return;
+    }
+
+    setIsSavingMatchState(true);
+    setMatchStatus("finished");
+
+    try {
+      if (matchStatus === "live") {
+        await updateTimerRequest(apiMatchId, "set", timerSecondsRef.current);
+      }
+
+      const updatedMatch = await updateMatchRequest(apiMatchId, {
+        status: "finished",
+      });
+
+      applyMatchState({
+        ...updatedMatch,
+        timer_seconds:
+          matchStatus === "live"
+            ? timerSecondsRef.current
+            : updatedMatch.timer_seconds,
+      });
+      setBackendMessage(`Матч завершён. Победитель: ${winnerPrediction}`);
+    } catch {
+      setBackendMessage(
+        "Матч завершён на странице, но не сохранился на сервере"
+      );
+    } finally {
+      setIsSavingMatchState(false);
+    }
+  };
+
+  const handleStatusChange = (nextStatus: MatchStatus) => {
+    if (nextStatus === matchStatus) {
+      return;
+    }
+
+    if (nextStatus === "live") {
+      handleTimerAction("start");
+      return;
+    }
+
+    if (nextStatus === "paused") {
+      handleTimerAction("pause");
+      return;
+    }
+
+    if (nextStatus === "finished") {
+      handleFinishMatch();
+      return;
+    }
+
+    updateBackendStatus(nextStatus);
   };
 
   const handleSave = async () => {
@@ -439,6 +662,89 @@ function MatchControl() {
               -1
             </button>
           </div>
+        </div>
+      </section>
+
+      <section className="match-state-panel">
+        <div className="match-state-card status-card">
+          <div className="match-state-heading">
+            <span>Статус матча</span>
+            <strong className={`status-pill status-pill-${matchStatus}`}>
+              {getStatusLabel(matchStatus)}
+            </strong>
+          </div>
+
+          <label className="match-status-select">
+            <span>Match status</span>
+            <select
+              value={matchStatus}
+              onChange={(event) =>
+                handleStatusChange(event.target.value as MatchStatus)
+              }
+              disabled={isSavingMatchState}
+            >
+              {MATCH_STATUS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div className="match-state-card timer-card">
+          <div className="match-state-heading">
+            <span>Таймер</span>
+            <strong>{formatTimer(timerSeconds)}</strong>
+          </div>
+
+          <div className="timer-actions" aria-label="Управление таймером">
+            <button
+              type="button"
+              onClick={() => handleTimerAction("start")}
+              disabled={isSavingMatchState || matchStatus === "live"}
+            >
+              Старт
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleTimerAction("pause")}
+              disabled={isSavingMatchState || matchStatus !== "live"}
+            >
+              Пауза
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleTimerAction("reset")}
+              disabled={isSavingMatchState}
+            >
+              Сброс
+            </button>
+          </div>
+        </div>
+
+        <div className="match-state-card winner-card">
+          <div className="match-state-heading">
+            <span>Автопобедитель</span>
+            <strong>{winnerPrediction || "Не определён"}</strong>
+          </div>
+
+          <p className={winnerPrediction ? "winner-note" : "winner-note warning"}>
+            {winnerPrediction
+              ? `По текущему счёту побеждает ${winnerPrediction}`
+              : "При равном счёте победитель не выбирается"}
+          </p>
+
+          <button
+            type="button"
+            className="finish-match-button"
+            onClick={handleFinishMatch}
+            disabled={isSavingMatchState || !canFinishMatch}
+          >
+            Закончить матч
+          </button>
         </div>
       </section>
 
