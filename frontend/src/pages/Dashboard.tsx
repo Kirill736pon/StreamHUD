@@ -103,7 +103,13 @@ function Dashboard() {
   }
 
   useEffect(() => {
-    loadTournaments();
+    const timeoutId = window.setTimeout(() => {
+      loadTournaments();
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
   }, []);
 
   async function handleCreateTournament(event: FormEvent<HTMLFormElement>) {
@@ -241,8 +247,8 @@ function Dashboard() {
           <section className="dashboard-empty-state">
             <h2>Турниров пока нет</h2>
             <p>
-              Создайте первый турнир, добавьте команды, и система автоматически
-              подготовит сетку.
+              Создайте первый турнир, добавьте команды, а матчи можно будет
+              создать вручную на странице турнира.
             </p>
 
             <button

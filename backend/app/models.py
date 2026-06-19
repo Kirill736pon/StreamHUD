@@ -40,6 +40,12 @@ class TournamentResponse(BaseModel):
     matches_count: int
 
 
+class TeamResponse(BaseModel):
+    id: str
+    name: str
+    seed: int
+
+
 # --- Match ---
 
 class MatchStatus(str):
@@ -54,6 +60,9 @@ class MatchCreate(BaseModel):
     away_team: str
     start_time: Optional[datetime] = None
     sport: str = "football"
+    tournament_id: Optional[str] = None
+    round_name: Optional[str] = None
+    match_format: Optional[str] = None
 
 
 class MatchUpdate(BaseModel):

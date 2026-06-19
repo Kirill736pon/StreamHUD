@@ -1,9 +1,12 @@
-from fastapi import APIRouter, HTTPException, Depends
+import uuid
+from typing import Optional
+
+from fastapi import APIRouter, HTTPException, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import MatchCreate, MatchUpdate, MatchResponse
-from app.models_db import Match
+from app.models_db import Match, Team, Tournament
 from app.database import get_db
 
 router = APIRouter(prefix="/api/matches", tags=["matches"])
@@ -32,18 +35,76 @@ def _match_to_response(m: Match) -> MatchResponse:
 
 
 @router.get("", response_model=list[MatchResponse])
-async def list_matches(db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Match).order_by(Match.created_at.desc()))
+async def list_matches(
+    tournament_id: Optional[str] = Query(default=None),
+    db: AsyncSession = Depends(get_db),
+):
+    query = select(Match)
+
+    if tournament_id:
+        query = query.where(Match.tournament_id == tournament_id)
+
+    result = await db.execute(
+        query.order_by(
+            Match.round_index.asc().nulls_last(),
+            Match.bracket_order.asc().nulls_last(),
+            Match.created_at.desc(),
+        )
+    )
     return [_match_to_response(m) for m in result.scalars().all()]
 
 
 @router.post("", response_model=MatchResponse, status_code=201)
 async def create_match(data: MatchCreate, db: AsyncSession = Depends(get_db)):
+    home_team = data.home_team.strip()
+    away_team = data.away_team.strip()
+
+    if not home_team or not away_team:
+        raise HTTPException(status_code=400, detail="Both teams are required")
+
+    if home_team.lower() == away_team.lower():
+        raise HTTPException(status_code=400, detail="Teams must be different")
+
+    tournament = None
+    home_team_id = None
+    away_team_id = None
+    next_order = 1
+
+    if data.tournament_id:
+        tournament = await db.get(Tournament, data.tournament_id)
+
+        if not tournament:
+            raise HTTPException(status_code=404, detail="Tournament not found")
+
+        teams_result = await db.execute(
+            select(Team).where(Team.tournament_id == data.tournament_id)
+        )
+        teams_by_name = {
+            team.name.strip().lower(): team for team in teams_result.scalars().all()
+        }
+
+        home_team_record = teams_by_name.get(home_team.lower())
+        away_team_record = teams_by_name.get(away_team.lower())
+        home_team_id = home_team_record.id if home_team_record else None
+        away_team_id = away_team_record.id if away_team_record else None
+
+        existing_matches_result = await db.execute(
+            select(Match).where(Match.tournament_id == data.tournament_id)
+        )
+        next_order = len(existing_matches_result.scalars().all()) + 1
+
     match = Match(
-        home_team=data.home_team,
-        away_team=data.away_team,
-        sport=data.sport,
+        id=f"match-{uuid.uuid4().hex[:12]}",
+        tournament_id=data.tournament_id,
+        home_team_id=home_team_id,
+        away_team_id=away_team_id,
+        home_team=home_team,
+        away_team=away_team,
+        sport=data.sport.strip() or tournament.sport if tournament else data.sport.strip() or "football",
         start_time=data.start_time,
+        round_index=1,
+        round_name=(data.round_name or "").strip() or "Custom match",
+        bracket_order=next_order,
     )
     db.add(match)
     await db.commit()
