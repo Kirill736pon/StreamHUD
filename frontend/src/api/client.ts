@@ -99,7 +99,9 @@ export type BackendPlayerStats = {
   id: string;
   match_id: string;
   player_name: string;
-  team: string;
+  team: "home" | "away" | string;
+  role: string;
+  hero: string;
   goals: number;
   assists: number;
   yellow_cards: number;
@@ -109,9 +111,11 @@ export type BackendPlayerStats = {
 };
 
 export type PlayerStatsCreatePayload = {
-  match_id: string;
+  match_id?: string;
   player_name: string;
   team: "home" | "away" | string;
+  role?: string;
+  hero?: string;
   goals?: number;
   assists?: number;
   yellow_cards?: number;
@@ -123,6 +127,10 @@ export type PlayerStatsCreatePayload = {
 export type PlayerStatsUpdatePayload = Partial<
   Pick<
     BackendPlayerStats,
+    | "player_name"
+    | "team"
+    | "role"
+    | "hero"
     | "goals"
     | "assists"
     | "yellow_cards"
@@ -291,6 +299,10 @@ export function deletePlayerStatsRequest(matchId: string, playerId: string) {
   return request<void>(`/api/matches/${matchId}/players/${playerId}`, {
     method: "DELETE",
   });
+}
+
+export function getPlayerStatsByIdRequest(playerId: string) {
+  return request<BackendPlayerStats>(`/api/players/${playerId}`);
 }
 
 export function getOverlayRequest(matchId: string) {

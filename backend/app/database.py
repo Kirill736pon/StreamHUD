@@ -1,5 +1,6 @@
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy import text
 from pathlib import Path
 
 DB_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -23,3 +24,21 @@ async def get_db() -> AsyncSession:
 async def init_db():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        result = await conn.execute(text("PRAGMA table_info(player_stats)"))
+        columns = {row[1] for row in result}
+
+        if "role" not in columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE player_stats "
+                    "ADD COLUMN role VARCHAR(50) NOT NULL DEFAULT 'Неизвестно'"
+                )
+            )
+
+        if "hero" not in columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE player_stats "
+                    "ADD COLUMN hero VARCHAR(80) NOT NULL DEFAULT 'Неизвестно'"
+                )
+            )

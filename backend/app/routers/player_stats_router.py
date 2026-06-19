@@ -7,6 +7,7 @@ from app.models_db import PlayerStats, Match
 from app.database import get_db
 
 router = APIRouter(prefix="/api/matches/{match_id}/players", tags=["players"])
+profile_router = APIRouter(prefix="/api/players", tags=["players"])
 
 
 def _to_response(ps: PlayerStats) -> PlayerStatsResponse:
@@ -15,6 +16,8 @@ def _to_response(ps: PlayerStats) -> PlayerStatsResponse:
         match_id=ps.match_id,
         player_name=ps.player_name,
         team=ps.team,
+        role=ps.role,
+        hero=ps.hero,
         goals=ps.goals,
         assists=ps.assists,
         yellow_cards=ps.yellow_cards,
@@ -45,13 +48,15 @@ async def create_player(
 ):
     await _check_match(match_id, db)
 
-    if data.match_id != match_id:
+    if data.match_id and data.match_id != match_id:
         raise HTTPException(status_code=400, detail="match_id mismatch")
 
     stats = PlayerStats(
         match_id=match_id,
         player_name=data.player_name,
         team=data.team,
+        role=data.role,
+        hero=data.hero,
         goals=data.goals,
         assists=data.assists,
         yellow_cards=data.yellow_cards,
@@ -111,3 +116,14 @@ async def delete_player(
 
     await db.delete(stats)
     await db.commit()
+
+
+@profile_router.get("/{player_id}", response_model=PlayerStatsResponse)
+async def get_player_profile(player_id: str, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(PlayerStats).where(PlayerStats.id == player_id))
+    stats = result.scalar_one_or_none()
+
+    if not stats:
+        raise HTTPException(status_code=404, detail="Player not found")
+
+    return _to_response(stats)

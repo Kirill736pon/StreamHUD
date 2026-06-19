@@ -20,7 +20,7 @@ function App() {
     <Route path="/tournaments/:tournamentId/matches" element={<MatchList />} />
     <Route path="/match-control/:matchId" element={<MatchControl />} />
     <Route path="/overlay-preview/:matchId" element={<OverlayPreview />} />
-    <Route path="/players/:playerId" element={<PlayerProfile />} />
+    <Route path="/matches/:matchId/players/:playerId" element={<PlayerProfile />} />
   </Route>
 
   <Route path="*" element={<Navigate to="/" replace />} />
