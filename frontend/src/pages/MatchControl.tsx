@@ -50,6 +50,8 @@ type HudOverlaySettings = {
   hudMode: HudMode;
 };
 
+type HudSaveState = "saved" | "unsaved" | "saving" | "failed";
+
 const DEFAULT_HUD_SETTINGS: HudOverlaySettings = {
   homeCameraUrl: "",
   awayCameraUrl: "",
@@ -58,6 +60,13 @@ const DEFAULT_HUD_SETTINGS: HudOverlaySettings = {
   selectedStatsMode: "full",
   showWebcams: true,
   hudMode: "full",
+};
+
+const HUD_SAVE_STATUS_LABELS: Record<HudSaveState, string> = {
+  saved: "Saved",
+  unsaved: "Unsaved changes",
+  saving: "Saving...",
+  failed: "Failed to save",
 };
 
 const MATCH_STATUS_OPTIONS: { value: MatchStatus; label: string }[] = [
@@ -178,6 +187,13 @@ function saveHudSettings(matchId: string, settings: HudOverlaySettings) {
   );
 }
 
+function getDefaultHudSettings(players: PlayerStatsDraft[]): HudOverlaySettings {
+  return {
+    ...DEFAULT_HUD_SETTINGS,
+    selectedPlayerId: players[0]?.id || "",
+  };
+}
+
 function getRoundLabel(roundName: string) {
   const normalizedRoundName = roundName.toLowerCase();
 
@@ -268,6 +284,8 @@ function MatchControl() {
   const [selectedStatsMode, setSelectedStatsMode] = useState<HudStatsMode>("full");
   const [showWebcams, setShowWebcams] = useState(true);
   const [hudMode, setHudMode] = useState<HudMode>("full");
+  const [hudSaveState, setHudSaveState] = useState<HudSaveState>("saved");
+  const [copyMessage, setCopyMessage] = useState("");
 
   const [players, setPlayers] = useState<PlayerStatsDraft[]>([]);
   const [statsSaveState, setStatsSaveState] = useState<
@@ -280,6 +298,20 @@ function MatchControl() {
     return players.some((player) => player.id === selectedPlayerId);
   }, [players, selectedPlayerId]);
 
+  const overlayPath = `/overlay/${apiMatchId}`;
+  const previewPath = `/overlay-preview/${apiMatchId}`;
+  const radiantCameraPath = `/player-camera/${apiMatchId}/radiant`;
+  const direCameraPath = `/player-camera/${apiMatchId}/dire`;
+
+  const buildFullUrl = useCallback((path: string) => {
+    return `${window.location.origin}${path}`;
+  }, []);
+
+  const obsUrl = buildFullUrl(overlayPath);
+  const previewUrl = buildFullUrl(previewPath);
+  const radiantCameraUrl = buildFullUrl(radiantCameraPath);
+  const direCameraUrl = buildFullUrl(direCameraPath);
+
   const winnerPrediction = useMemo(() => {
     if (scoreA === scoreB) {
       return null;
@@ -289,6 +321,28 @@ function MatchControl() {
   }, [awayTeam, homeTeam, scoreA, scoreB]);
 
   const canFinishMatch = Boolean(winnerPrediction);
+
+  const markHudUnsaved = () => {
+    setHudSaveState("unsaved");
+    setSavedMessage("");
+  };
+
+  const copyToClipboard = async (value: string, message: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopyMessage(message);
+    } catch {
+      setCopyMessage("Не удалось скопировать ссылку");
+    }
+
+    window.setTimeout(() => {
+      setCopyMessage("");
+    }, 2200);
+  };
+
+  const openExternalPath = (path: string) => {
+    window.open(path, "_blank", "noopener,noreferrer");
+  };
 
   const applyMatchState = useCallback((backendMatch: BackendMatch) => {
     setHomeTeam(backendMatch.home_team);
@@ -331,12 +385,14 @@ function MatchControl() {
         setSelectedStatsMode(backendSettings.selectedStatsMode);
         setShowWebcams(backendSettings.showWebcams);
         setHudMode(backendSettings.hudMode);
+        setHudSaveState("saved");
         saveHudSettings(apiMatchId, backendSettings);
       } catch {
         if (!isCancelled) {
           setBackendMessage(
             "Настройки HUD взяты из браузера. Конфигурация backend пока недоступна."
           );
+          setHudSaveState("failed");
         }
       }
     }
@@ -613,6 +669,7 @@ function MatchControl() {
 
     setSelectedPlayerId(safeSelectedPlayerId);
     saveHudSettings(apiMatchId, nextSettings);
+    setHudSaveState("saving");
 
     try {
       await updateOverlayConfigRequest(
@@ -620,10 +677,12 @@ function MatchControl() {
         settingsToOverlayConfig(nextSettings)
       );
 
+      setHudSaveState("saved");
       setSavedMessage(
         "Настройки HUD сохранены на backend. OBS overlay обновится автоматически."
       );
     } catch {
+      setHudSaveState("failed");
       setSavedMessage(
         "Настройки сохранены только в браузере. OBS не обновится, пока конфигурация backend недоступна."
       );
@@ -632,6 +691,20 @@ function MatchControl() {
     window.setTimeout(() => {
       setSavedMessage("");
     }, 3000);
+  };
+
+  const handleResetHudSettings = () => {
+    const nextSettings = getDefaultHudSettings(players);
+
+    setHomeCameraUrl(nextSettings.homeCameraUrl);
+    setAwayCameraUrl(nextSettings.awayCameraUrl);
+    setHudTheme(nextSettings.theme);
+    setSelectedPlayerId(nextSettings.selectedPlayerId);
+    setSelectedStatsMode(nextSettings.selectedStatsMode);
+    setShowWebcams(nextSettings.showWebcams);
+    setHudMode(nextSettings.hudMode);
+    setHudSaveState("unsaved");
+    setSavedMessage("");
   };
 
   const updatePlayerField = <K extends keyof PlayerStatsDraft>(
@@ -1268,119 +1341,259 @@ function MatchControl() {
       </section>
 
       <section id="hud-settings" className="hud-settings-panel">
-        <div className="hud-settings-intro">
-          <h3>Настройки Dota HUD</h3>
-          <p>
-            Здесь оператор выбирает режим overlay, игрока, статистику, тему и
-            webcam-блоки. OBS получает эти настройки с backend.
-          </p>
+        <div className="hud-settings-header">
+          <div className="hud-settings-intro">
+            <h3>Настройки Dota HUD</h3>
+            <p>
+              Здесь оператор выбирает режим overlay, игрока, статистику, тему и
+              webcam-блоки. OBS получает эти настройки с backend.
+            </p>
+          </div>
+
+          <span className={`hud-save-status hud-save-status-${hudSaveState}`}>
+            {HUD_SAVE_STATUS_LABELS[hudSaveState]}
+          </span>
         </div>
 
-        <div className="hud-settings-grid">
-          <label>
-            <span>Overlay screen</span>
-            <select
-              value={hudMode}
-              onChange={(event) => setHudMode(event.target.value as HudMode)}
-            >
-              <option value="full">Main In-Game Overlay</option>
-              <option value="teams">Match / Intro Screen</option>
-              <option value="caster">Caster Screen</option>
-              <option value="pause">Waiting / Info Screen</option>
-              <option value="player">Player Popup</option>
-            </select>
-          </label>
+        <div className="hud-section">
+          <div className="hud-settings-grid">
+            <label>
+              <span>Overlay screen</span>
+              <select
+                value={hudMode}
+                onChange={(event) => {
+                  setHudMode(event.target.value as HudMode);
+                  markHudUnsaved();
+                }}
+              >
+                <option value="full">Main In-Game Overlay</option>
+                <option value="teams">Match / Intro Screen</option>
+                <option value="caster">Caster Screen</option>
+                <option value="pause">Waiting / Info Screen</option>
+                <option value="player">Player Popup</option>
+              </select>
+            </label>
 
-          <label>
-            <span>Игрок для player card</span>
-            <select
-              value={selectedPlayerId}
-              onChange={(event) => setSelectedPlayerId(event.target.value)}
-            >
-              {players.map((player) => (
-                <option key={player.id} value={player.id}>
-                  {getTeamLabel(player, homeTeam, awayTeam)} - {player.player_name}
-                </option>
-              ))}
-            </select>
-          </label>
+            <label>
+              <span>Игрок для player card</span>
+              <select
+                value={selectedPlayerId}
+                onChange={(event) => {
+                  setSelectedPlayerId(event.target.value);
+                  markHudUnsaved();
+                }}
+              >
+                <option value="">Нет выбранного игрока</option>
+                {players.map((player) => (
+                  <option key={player.id} value={player.id}>
+                    {getTeamLabel(player, homeTeam, awayTeam)} - {player.player_name}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-          <label>
-            <span>Набор статистики</span>
-            <select
-              value={selectedStatsMode}
-              onChange={(event) =>
-                setSelectedStatsMode(event.target.value as HudStatsMode)
-              }
-            >
-              <option value="full">Полный: KDA + ценность + ластхиты</option>
-              <option value="combat">Бой: KDA + герой + роль</option>
-              <option value="economy">Экономика: ценность + ластхиты</option>
-            </select>
-          </label>
+            <label>
+              <span>Набор статистики</span>
+              <select
+                value={selectedStatsMode}
+                onChange={(event) => {
+                  setSelectedStatsMode(event.target.value as HudStatsMode);
+                  markHudUnsaved();
+                }}
+              >
+                <option value="full">Полный: KDA + ценность + ластхиты</option>
+                <option value="combat">Бой: KDA + герой + роль</option>
+                <option value="economy">Экономика: ценность + ластхиты</option>
+              </select>
+            </label>
 
-          <label>
-            <span>Тема HUD</span>
-            <select
-              value={hudTheme}
-              onChange={(event) => setHudTheme(event.target.value as HudTheme)}
-            >
-              <option value="red">Красная / стиль Dire</option>
-              <option value="blue">Синяя / кибер-стиль</option>
-              <option value="gold">Золотая / стиль события</option>
-            </select>
-          </label>
+            <label>
+              <span>Тема HUD</span>
+              <select
+                value={hudTheme}
+                onChange={(event) => {
+                  setHudTheme(event.target.value as HudTheme);
+                  markHudUnsaved();
+                }}
+              >
+                <option value="red">Красная / стиль Dire</option>
+                <option value="blue">Синяя / кибер-стиль</option>
+                <option value="gold">Золотая / стиль события</option>
+              </select>
+            </label>
+          </div>
         </div>
 
-        <label className="hud-checkbox-row">
-          <input
-            type="checkbox"
-            checked={showWebcams}
-            onChange={(event) => setShowWebcams(event.target.checked)}
-          />
-          <span>Показывать webcam blocks в HUD</span>
-        </label>
+        <div className="hud-section">
+          <div className="hud-subsection-header">
+            <h4>Webcams</h4>
+          </div>
 
-        <div className="hud-settings-grid">
-          <label>
-            <span>URL камеры Radiant</span>
+          <label className="hud-checkbox-row">
             <input
-              value={homeCameraUrl}
-              onChange={(event) => setHomeCameraUrl(event.target.value)}
-              placeholder="https://... или /mock-player-1.mp4"
+              type="checkbox"
+              checked={showWebcams}
+              onChange={(event) => {
+                setShowWebcams(event.target.checked);
+                markHudUnsaved();
+              }}
             />
+            <span>Показывать webcam blocks в HUD</span>
           </label>
 
-          <label>
-            <span>URL камеры Dire</span>
-            <input
-              value={awayCameraUrl}
-              onChange={(event) => setAwayCameraUrl(event.target.value)}
-              placeholder="https://... или /mock-player-2.mp4"
-            />
-          </label>
+          <div className="hud-settings-grid hud-settings-grid-two">
+            <label>
+              <span>URL камеры Radiant</span>
+              <input
+                value={homeCameraUrl}
+                onChange={(event) => {
+                  setHomeCameraUrl(event.target.value);
+                  markHudUnsaved();
+                }}
+                placeholder="https://... или /mock-player-1.mp4"
+              />
+            </label>
+
+            <label>
+              <span>URL камеры Dire</span>
+              <input
+                value={awayCameraUrl}
+                onChange={(event) => {
+                  setAwayCameraUrl(event.target.value);
+                  markHudUnsaved();
+                }}
+                placeholder="https://... или /mock-player-2.mp4"
+              />
+            </label>
+          </div>
+
+          <div className="hud-compact-card">
+            <div className="hud-subsection-header">
+              <div>
+                <h4>Player camera links</h4>
+                <p>Отправьте эти ссылки игрокам, чтобы они подключили вебку к HUD.</p>
+              </div>
+            </div>
+
+            <div className="hud-link-list">
+              <div className="hud-link-row">
+                <label>
+                  <span>Radiant camera</span>
+                  <input value={radiantCameraUrl} readOnly />
+                </label>
+                <button
+                  type="button"
+                  className="hud-secondary-button"
+                  onClick={() => copyToClipboard(radiantCameraUrl, "Radiant camera URL copied")}
+                >
+                  Copy
+                </button>
+                <button
+                  type="button"
+                  className="hud-secondary-button"
+                  onClick={() => openExternalPath(radiantCameraPath)}
+                >
+                  Open
+                </button>
+              </div>
+
+              <div className="hud-link-row">
+                <label>
+                  <span>Dire camera</span>
+                  <input value={direCameraUrl} readOnly />
+                </label>
+                <button
+                  type="button"
+                  className="hud-secondary-button"
+                  onClick={() => copyToClipboard(direCameraUrl, "Dire camera URL copied")}
+                >
+                  Copy
+                </button>
+                <button
+                  type="button"
+                  className="hud-secondary-button"
+                  onClick={() => openExternalPath(direCameraPath)}
+                >
+                  Open
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="hud-section hud-compact-card">
+          <div className="hud-subsection-header">
+            <div>
+              <h4>Broadcast Setup</h4>
+              <p>Recommended OBS settings: Browser Source, 1920 x 1080.</p>
+            </div>
+          </div>
+
+          <div className="hud-broadcast-grid">
+            <label>
+              <span>OBS URL</span>
+              <input value={obsUrl} readOnly />
+            </label>
+
+            <label>
+              <span>Preview URL</span>
+              <input value={previewUrl} readOnly />
+            </label>
+          </div>
+
+          <div className="hud-broadcast-actions">
+            <button
+              type="button"
+              className="hud-secondary-button"
+              onClick={() => copyToClipboard(obsUrl, "OBS URL copied")}
+            >
+              Copy OBS URL
+            </button>
+
+            <button
+              type="button"
+              className="hud-secondary-button"
+              onClick={() => openExternalPath(overlayPath)}
+            >
+              Open OBS Overlay
+            </button>
+
+            <button
+              type="button"
+              className="hud-secondary-button"
+              onClick={() => openExternalPath(previewPath)}
+            >
+              Open Preview
+            </button>
+          </div>
+        </div>
+
+        <div className="hud-actions">
+          <button
+            type="button"
+            className="save-button"
+            onClick={handleSave}
+            disabled={hudSaveState === "saving"}
+          >
+            Сохранить настройки HUD
+          </button>
+
+          <button
+            type="button"
+            className="hud-reset-button"
+            onClick={handleResetHudSettings}
+            disabled={hudSaveState === "saving"}
+          >
+            Reset HUD settings
+          </button>
+
+          <span className={`hud-save-status hud-save-status-${hudSaveState}`}>
+            {HUD_SAVE_STATUS_LABELS[hudSaveState]}
+          </span>
         </div>
       </section>
 
-      <section className="match-control-footer">
-        <button type="button" className="save-button" onClick={handleSave}>
-          Сохранить настройки HUD
-        </button>
-
-        <Link to={`/overlay-preview/${apiMatchId}`} className="overlay-link">
-          Предпросмотр HUD
-        </Link>
-
-        <a
-          href={`/overlay/${apiMatchId}`}
-          className="overlay-link"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Чистый HUD для OBS
-        </a>
-      </section>
-
+      {copyMessage && <p className="saved-message">{copyMessage}</p>}
       {savedMessage && <p className="saved-message">{savedMessage}</p>}
     </main>
   );
