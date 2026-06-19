@@ -37,6 +37,8 @@ def _player_to_response(ps: PlayerStats) -> PlayerStatsResponse:
         match_id=ps.match_id,
         player_name=ps.player_name,
         team=ps.team,
+        role=ps.role,
+        hero=ps.hero,
         goals=ps.goals,
         assists=ps.assists,
         yellow_cards=ps.yellow_cards,

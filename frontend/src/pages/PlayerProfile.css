@@ -11,7 +11,6 @@
 .player-profile-shell {
   width: min(1180px, 100%);
   margin: 0 auto;
-  position: relative;
 }
 
 .player-profile-header {
@@ -26,46 +25,52 @@
   margin: 0 0 8px;
   color: #0fdcff;
   font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
   text-transform: uppercase;
-  letter-spacing: 2px;
-  font-weight: 700;
 }
 
 .player-profile-header h1 {
   margin: 0;
-  color: #0fdcff;
+  color: #f4f8ff;
   font-size: 32px;
   line-height: 1.1;
 }
 
-.player-profile-back {
-  min-width: 160px;
-  height: 46px;
+.player-profile-back,
+.player-profile-state a,
+.player-profile-actions a,
+.player-profile-actions button {
+  min-height: 46px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(0, 220, 255, 0.48);
   border-radius: 12px;
-  background: rgba(0, 220, 255, 0.05);
-  color: #25e3ff;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 900;
   transition: 0.2s ease;
 }
 
-.player-profile-back:hover {
-  background: rgba(0, 220, 255, 0.11);
+.player-profile-back,
+.player-profile-state a,
+.player-profile-actions a {
+  border: 1px solid rgba(0, 220, 255, 0.42);
+  background: rgba(0, 220, 255, 0.07);
+  color: #35e6ff;
+  padding: 0 18px;
 }
 
-.player-hero {
-  display: grid;
-  grid-template-columns: 120px minmax(0, 1fr) 420px;
-  align-items: center;
-  gap: 24px;
-  padding: 28px;
-  margin-bottom: 28px;
+.player-profile-back:hover,
+.player-profile-state a:hover,
+.player-profile-actions a:hover {
+  background: rgba(0, 220, 255, 0.14);
+}
+
+.player-hero,
+.profile-section,
+.player-profile-state {
   border: 1px solid rgba(0, 220, 255, 0.26);
-  border-radius: 24px;
+  border-radius: 18px;
   background:
     linear-gradient(180deg, rgba(10, 28, 49, 0.95), rgba(5, 18, 35, 0.96));
   box-shadow:
@@ -73,157 +78,221 @@
     0 22px 42px rgba(0, 0, 0, 0.24);
 }
 
+.player-hero {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  padding: 26px;
+  margin-bottom: 24px;
+}
+
 .player-avatar {
-  width: 100px;
-  height: 100px;
+  width: 96px;
+  height: 96px;
   display: grid;
   place-items: center;
   border-radius: 999px;
   background: linear-gradient(135deg, #05dbff 0%, #ff8725 100%);
   color: #ffffff;
-  font-size: 42px;
+  font-size: 38px;
   font-weight: 950;
   box-shadow:
     0 0 16px rgba(0, 220, 255, 0.22),
     0 0 20px rgba(255, 120, 40, 0.18);
 }
 
-.player-main-info h2 {
-  margin: 0;
-  color: #f5f8ff;
-  font-size: 34px;
-  line-height: 1.1;
+.player-main-info {
+  min-width: 0;
 }
 
-.player-main-info p {
-  margin: 8px 0 0;
-  color: rgba(220, 231, 247, 0.62);
-  font-size: 16px;
-}
-
-.player-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-}
-
-.player-stat-card {
-  min-height: 96px;
-  display: grid;
-  align-content: center;
-  gap: 6px;
-  padding: 16px;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.player-stat-card strong {
-  color: #ffffff;
-  font-size: 34px;
-  line-height: 1;
-}
-
-.player-stat-card span {
-  color: rgba(226, 233, 245, 0.5);
+.player-main-info > span {
+  color: rgba(236, 242, 252, 0.62);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 900;
+  letter-spacing: 0.6px;
   text-transform: uppercase;
 }
 
-.player-history {
-  overflow: hidden;
-  border-radius: 24px;
-  border: 1px solid rgba(0, 220, 255, 0.2);
-  background:
-    linear-gradient(180deg, rgba(10, 28, 49, 0.95), rgba(5, 18, 35, 0.96));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.03),
-    0 22px 42px rgba(0, 0, 0, 0.24);
+.player-main-info h2 {
+  margin: 8px 0;
+  color: #ffffff;
+  font-size: 34px;
+  line-height: 1.08;
 }
 
-.player-history-title {
+.player-main-info p {
+  margin: 0;
+  color: rgba(236, 242, 252, 0.7);
+  font-size: 15px;
+}
+
+.player-profile-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.player-profile-badges strong {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(0, 220, 255, 0.24);
+  border-radius: 999px;
+  background: rgba(0, 220, 255, 0.08);
+  color: #73ecff;
+  padding: 0 13px;
+  font-size: 13px;
+}
+
+.profile-section {
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+
+.profile-section-title {
   min-height: 58px;
   display: flex;
   align-items: center;
-  padding: 0 24px;
+  padding: 0 22px;
   background: linear-gradient(90deg, rgba(8, 129, 169, 0.98), rgba(12, 163, 181, 0.98));
 }
 
-.player-history-title h2 {
+.profile-section-title h2 {
   margin: 0;
   color: #ffffff;
   font-size: 20px;
 }
 
-.player-history-table {
+.player-stats {
+  display: grid;
+  gap: 14px;
+}
+
+.profile-stats-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   padding: 18px;
-  display: grid;
-  gap: 10px;
 }
 
-.player-history-row {
+.player-stat-card {
+  min-height: 104px;
   display: grid;
-  grid-template-columns: 120px minmax(220px, 1fr) 90px 110px 120px minmax(180px, 1fr);
-  align-items: center;
-  gap: 12px;
-  min-height: 54px;
-  padding: 0 16px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.04);
-  color: rgba(242, 247, 255, 0.78);
-  font-size: 14px;
+  align-content: center;
+  gap: 7px;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.055);
 }
 
-.player-history-head {
-  background: transparent;
-  border: none;
-  min-height: 34px;
-  color: rgba(226, 233, 245, 0.46);
+.player-stat-card strong {
+  overflow-wrap: anywhere;
+  color: #ffffff;
+  font-size: 30px;
+  line-height: 1;
+}
+
+.player-stat-card span,
+.match-context-grid span {
+  color: rgba(226, 233, 245, 0.54);
   font-size: 12px;
   font-weight: 900;
+  letter-spacing: 0.6px;
   text-transform: uppercase;
-  letter-spacing: 0.8px;
 }
 
-.history-result {
-  width: fit-content;
-  border-radius: 999px;
-  padding: 6px 10px;
-  font-size: 12px;
-  font-weight: 900;
+.profile-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+  gap: 24px;
 }
 
-.history-result.win {
-  background: rgba(0, 255, 166, 0.12);
+.match-context-grid {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.55fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 13px 18px;
+  padding: 20px 22px 22px;
+}
+
+.match-context-grid strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #ffffff;
+  font-size: 15px;
+}
+
+.player-profile-actions {
+  display: grid;
+  gap: 12px;
+  padding: 20px 22px 10px;
+}
+
+.player-profile-actions a,
+.player-profile-actions button {
+  width: 100%;
+}
+
+.player-profile-actions button {
+  border: none;
+  background: linear-gradient(90deg, #05dbff 0%, #ff8725 100%);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.player-profile-actions button:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.player-profile-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.player-profile-message {
+  margin: 0;
+  padding: 0 22px 20px;
   color: #2cffb2;
+  font-size: 13px;
+  font-weight: 800;
 }
 
-.history-result.lose {
-  background: rgba(255, 120, 40, 0.12);
+.player-profile-message.error {
   color: #ff9b44;
 }
 
-
-
-.player-bottom-item {
-  border: none;
-  border-radius: 999px;
-  padding: 11px 18px;
-  background: transparent;
-  color: rgba(225, 232, 244, 0.56);
-  font-weight: 700;
+.player-profile-state {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 28px;
 }
 
-.player-bottom-item.active {
-  background: linear-gradient(180deg, rgba(9, 97, 124, 0.95), rgba(10, 84, 105, 0.95));
-  color: #73ecff;
+.player-profile-state h1,
+.player-profile-state p {
+  margin: 0;
 }
 
+.player-profile-state h1 {
+  color: #ffffff;
+  font-size: 24px;
+}
 
+.player-profile-state p {
+  color: rgba(236, 242, 252, 0.68);
+}
+
+.player-profile-state.error {
+  border-color: rgba(255, 120, 40, 0.3);
+}
 
 @media (max-width: 980px) {
+  .player-profile-header,
+  .player-hero {
+    grid-template-columns: 1fr;
+  }
+
   .player-profile-header {
     flex-direction: column;
   }
@@ -232,20 +301,12 @@
     width: 100%;
   }
 
-  .player-hero {
+  .profile-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .profile-layout {
     grid-template-columns: 1fr;
-  }
-
-  .player-stats {
-    grid-template-columns: 1fr;
-  }
-
-  .player-history-table {
-    overflow-x: auto;
-  }
-
-  .player-history-row {
-    width: 920px;
   }
 }
 
@@ -254,11 +315,12 @@
     padding: 18px;
   }
 
-  .player-profile-header h1 {
+  .player-main-info h2 {
     font-size: 28px;
   }
 
-  .player-main-info h2 {
-    font-size: 28px;
+  .profile-stats-grid,
+  .match-context-grid {
+    grid-template-columns: 1fr;
   }
 }
