@@ -142,7 +142,7 @@ export type PlayerStatsUpdatePayload = Partial<
 
 export type HudTheme = "red" | "blue" | "gold";
 export type HudStatsMode = "full" | "combat" | "economy";
-export type HudMode = "full" | "player" | "teams" | "pause";
+export type HudMode = "full" | "player" | "teams" | "caster" | "pause";
 
 export type OverlayConfig = {
   show_score: boolean;

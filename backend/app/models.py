@@ -198,10 +198,11 @@ class OverlayConfig(BaseModel):
     show_webcams: bool = True
 
     # Broadcast overlay mode:
-    # full - regular game HUD
-    # player - selected player card
-    # teams - teams intro
-    # pause - pause/waiting screen
+    # full - main in-game HUD
+    # player - compact selected player popup
+    # teams - match intro screen
+    # caster - studio/caster screen
+    # pause - waiting/info screen
     hud_mode: str = "full"
 
 
