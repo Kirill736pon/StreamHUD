@@ -62,7 +62,7 @@ const DEFAULT_HUD_SETTINGS: HudOverlaySettings = {
 
 const MATCH_STATUS_OPTIONS: { value: MatchStatus; label: string }[] = [
   { value: "scheduled", label: "Запланирован" },
-  { value: "live", label: "В эфире" },
+  { value: "live", label: "Идёт" },
   { value: "paused", label: "Пауза" },
   { value: "finished", label: "Завершён" },
 ];
@@ -81,10 +81,16 @@ function normalizeMatchStatus(status: string): MatchStatus {
 }
 
 function getStatusLabel(status: MatchStatus) {
-  if (status === "live") return "В эфире";
+  if (status === "live") return "Идёт";
   if (status === "paused") return "Пауза";
   if (status === "finished") return "Завершён";
   return "Запланирован";
+}
+
+function getTimerStatusLabel(status: MatchStatus) {
+  if (status === "live") return "Идёт";
+  if (status === "paused") return "На паузе";
+  return "Остановлен";
 }
 
 function formatTimer(totalSeconds: number) {
@@ -438,9 +444,9 @@ function MatchControl() {
     };
   }, [apiMatchId, matchStatus]);
 
-  const score = useMemo(() => {
-    return `[${scoreA} : ${scoreB}]`;
-  }, [scoreA, scoreB]);
+  const headerSummary = `${homeTeam} vs ${awayTeam} · ${getStatusLabel(
+    matchStatus
+  )} · Победитель: ${winnerPrediction || "—"}`;
 
   const updateBackendScore = async (nextScoreA: number, nextScoreB: number) => {
     setScoreA(nextScoreA);
@@ -970,17 +976,36 @@ function MatchControl() {
   return (
     <main className="match-control-page">
       <header className="match-control-header">
-        <div>
+        <div className="match-control-title">
           <h1>Управление матчем</h1>
           <p>{roundName}</p>
+          <span>{headerSummary}</span>
         </div>
 
-        <Link
-          to={tournamentId ? `/tournaments/${tournamentId}/matches` : "/"}
-          className="match-control-back"
-        >
-          ← Назад к матчам
-        </Link>
+        <div className="match-control-header-actions">
+          <Link
+            to={`/overlay-preview/${apiMatchId}`}
+            className="header-action header-action-primary"
+          >
+            Preview HUD
+          </Link>
+
+          <a
+            href={`/overlay/${apiMatchId}`}
+            className="header-action header-action-secondary"
+            target="_blank"
+            rel="noreferrer"
+          >
+            OBS Overlay
+          </a>
+
+          <Link
+            to={tournamentId ? `/tournaments/${tournamentId}/matches` : "/"}
+            className="match-control-back"
+          >
+            ← Назад к матчам
+          </Link>
+        </div>
       </header>
 
       {backendMessage && (
@@ -1018,7 +1043,11 @@ function MatchControl() {
           </div>
         </div>
 
-        <div className="main-score">{score}</div>
+        <div className="main-score" aria-label={`Счёт ${scoreA} : ${scoreB}`}>
+          <span className="main-score-home">{scoreA}</span>
+          <span className="main-score-divider">:</span>
+          <span className="main-score-away">{scoreB}</span>
+        </div>
 
         <div className="score-team score-team-b">
           <h2>{awayTeam}</h2>
@@ -1053,7 +1082,7 @@ function MatchControl() {
           </div>
 
           <label className="match-status-select">
-            <span>Статус матча</span>
+            <span>Изменить статус</span>
             <select
               value={matchStatus}
               onChange={(event) =>
@@ -1076,11 +1105,19 @@ function MatchControl() {
             <strong>{formatTimer(timerSeconds)}</strong>
           </div>
 
+          <span className={`timer-status timer-status-${matchStatus}`}>
+            {getTimerStatusLabel(matchStatus)}
+          </span>
+
           <div className="timer-actions" aria-label="Управление таймером">
             <button
               type="button"
               onClick={() => handleTimerAction("start")}
-              disabled={isSavingMatchState || matchStatus === "live"}
+              disabled={
+                isSavingMatchState ||
+                matchStatus === "live" ||
+                matchStatus === "finished"
+              }
             >
               Старт
             </button>
@@ -1105,14 +1142,14 @@ function MatchControl() {
 
         <div className="match-state-card winner-card">
           <div className="match-state-heading">
-            <span>Автопобедитель</span>
+            <span>Победитель</span>
             <strong>{winnerPrediction || "Не определён"}</strong>
           </div>
 
           <p className={winnerPrediction ? "winner-note" : "winner-note warning"}>
             {winnerPrediction
-              ? `По текущему счёту побеждает ${winnerPrediction}`
-              : "При равном счёте победитель не выбирается"}
+              ? `Автоматически по счёту: ${winnerPrediction}`
+              : "При равном счёте победитель не выбирается автоматически."}
           </p>
 
           <button
@@ -1121,7 +1158,7 @@ function MatchControl() {
             onClick={handleFinishMatch}
             disabled={isSavingMatchState || !canFinishMatch}
           >
-            Закончить матч
+            Завершить матч
           </button>
         </div>
       </section>
