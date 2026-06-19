@@ -1241,15 +1241,16 @@ function MatchControl() {
 
         <div className="hud-settings-grid">
           <label>
-            <span>Режим HUD</span>
+            <span>Overlay screen</span>
             <select
               value={hudMode}
               onChange={(event) => setHudMode(event.target.value as HudMode)}
             >
-              <option value="full">Полный HUD - игровой overlay</option>
-              <option value="player">Карточка игрока</option>
-              <option value="teams">Представление команд</option>
-              <option value="pause">Экран паузы</option>
+              <option value="full">Main In-Game Overlay</option>
+              <option value="teams">Match / Intro Screen</option>
+              <option value="caster">Caster Screen</option>
+              <option value="pause">Waiting / Info Screen</option>
+              <option value="player">Player Popup</option>
             </select>
           </label>
 

@@ -1,15 +1,16 @@
 .dota-hud-page {
   width: 100vw;
   min-height: 100vh;
-  color: #f6f1ea;
+  margin: 0;
   overflow: hidden;
+  color: #f5f7fb;
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     sans-serif;
 }
 
 .dota-hud-preview {
   padding: 20px;
-  background: #020203;
+  background: #0a0d12;
 }
 
 .dota-hud-clean {
@@ -17,370 +18,244 @@
   background: transparent;
 }
 
-.dota-hud-page a {
-  color: #f9d08a;
-}
-
 .hud-admin-bar {
-  min-height: 48px;
+  min-height: 44px;
   display: flex;
   align-items: center;
-  gap: 18px;
-  margin-bottom: 14px;
-  padding: 0 18px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 14px;
-  background: rgba(10, 15, 22, 0.86);
-  color: rgba(255, 255, 255, 0.72);
+  gap: 16px;
+  margin-bottom: 12px;
+  color: #ffffff;
   font-size: 14px;
-  font-weight: 800;
+}
+
+.hud-admin-bar a {
+  color: #7df7dc;
+  font-weight: 700;
 }
 
 .hud-admin-bar strong {
-  color: #ffbd62;
+  color: #ffcf75;
 }
 
 .dota-hud-stage {
   position: relative;
   box-sizing: border-box;
   overflow: hidden;
+  pointer-events: none;
 }
 
 .dota-hud-preview .dota-hud-stage {
   width: min(100%, 1600px);
   aspect-ratio: 16 / 9;
   margin: 0 auto;
-  border-radius: 24px;
-  background:
-    radial-gradient(circle at 18% 20%, rgba(251, 62, 31, 0.25), transparent 28%),
-    radial-gradient(circle at 82% 30%, rgba(98, 37, 190, 0.24), transparent 30%),
-    linear-gradient(135deg, #120607 0%, #151019 42%, #04070c 100%);
-  box-shadow: 0 35px 90px rgba(0, 0, 0, 0.46);
 }
 
 .dota-hud-clean .dota-hud-stage {
   width: 100vw;
   height: 100vh;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
 }
 
-.dota-hud-preview .dota-hud-stage::before {
+.hud-mode-full,
+.hud-mode-player {
+  background: transparent;
+}
+
+.hud-mode-teams,
+.hud-mode-caster,
+.hud-mode-pause {
+  background:
+    radial-gradient(circle at 26% 48%, rgba(0, 245, 200, 0.22), transparent 27%),
+    radial-gradient(circle at 74% 48%, rgba(150, 85, 255, 0.22), transparent 27%),
+    linear-gradient(115deg, rgba(0, 245, 200, 0.09), transparent 36%),
+    linear-gradient(245deg, rgba(150, 85, 255, 0.1), transparent 36%),
+    #060b12;
+}
+
+.hud-mode-teams::before,
+.hud-mode-caster::before,
+.hud-mode-pause::before {
   content: "";
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(0deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-  background-size: 48px 48px;
-  opacity: 0.16;
-  pointer-events: none;
+    linear-gradient(90deg, rgba(0, 0, 0, 0.78), transparent 34%, transparent 66%, rgba(0, 0, 0, 0.78)),
+    radial-gradient(circle at 50% 8%, rgba(255, 255, 255, 0.08), transparent 24%);
+}
+
+.hud-mode-teams::after,
+.hud-mode-caster::after,
+.hud-mode-pause::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.74);
 }
 
 .hud-topline {
   position: absolute;
-  top: 34px;
-  left: 52px;
-  right: 52px;
-  z-index: 4;
+  top: 0;
+  left: 50%;
+  width: min(1260px, 82vw);
+  height: 86px;
+  transform: translateX(-50%);
   display: grid;
-  grid-template-columns: 1fr 360px 1fr;
-  align-items: center;
-  gap: 22px;
-}
-
-.hud-team,
-.hud-score-core,
-.hud-map-strip,
-.hud-focus-card,
-.hud-roster,
-.hud-webcam-pair > div,
-.hud-bottom-panel {
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  background: rgba(8, 8, 12, 0.8);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 18px 40px rgba(0, 0, 0, 0.32);
-  backdrop-filter: blur(12px);
+  grid-template-columns: minmax(0, 1fr) 240px minmax(0, 1fr);
+  align-items: start;
+  filter: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.48));
 }
 
 .hud-team {
-  min-height: 74px;
+  height: 74px;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px 14px;
-  border-radius: 16px;
+  gap: 18px;
+  padding: 0 24px;
+  background: linear-gradient(180deg, rgba(6, 12, 18, 0.94), rgba(6, 12, 18, 0.7));
+  border-bottom: 2px solid rgba(0, 245, 200, 0.86);
+}
+
+.hud-team-radiant {
+  clip-path: polygon(0 0, 100% 0, calc(100% - 38px) 100%, 70px 100%);
+  justify-content: flex-start;
 }
 
 .hud-team-dire {
+  clip-path: polygon(38px 100%, 0 0, 100% 0, calc(100% - 70px) 100%);
   justify-content: flex-end;
   text-align: right;
+  border-bottom-color: rgba(150, 85, 255, 0.9);
 }
 
-.hud-logo {
-  width: 52px;
-  height: 52px;
+.hud-team strong {
+  overflow: hidden;
+  color: #ffffff;
+  font-size: clamp(14px, 1.25vw, 25px);
+  font-weight: 900;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hud-logo,
+.ingame-team-emblem,
+.intro-logo,
+.player-popup-logo {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  border-radius: 14px;
-  color: #ffffff;
+  border: 1px solid currentColor;
+  color: #00f5c8;
   font-weight: 950;
-  letter-spacing: -1px;
-}
-
-.hud-team-radiant .hud-logo {
-  background: linear-gradient(135deg, #ff3b22, #ffb84f);
-}
-
-.hud-team-dire .hud-logo {
-  background: linear-gradient(135deg, #7e42ff, #25d7ff);
-}
-
-.hud-team small,
-.hud-focus-header span,
-.hud-stat-card small,
-.hud-webcam-pair span,
-.hud-roster-title {
-  display: block;
-  color: rgba(255, 255, 255, 0.52);
-  font-size: 11px;
-  font-weight: 950;
-  letter-spacing: 1.4px;
   text-transform: uppercase;
 }
 
-.hud-team strong {
-  display: block;
-  margin-top: 3px;
-  color: #ffffff;
-  font-size: clamp(18px, 1.7vw, 30px);
-  line-height: 1;
-  text-transform: uppercase;
+.hud-team-dire .hud-logo,
+.ingame-team-emblem-away,
+.intro-team-away .intro-logo {
+  color: #9655ff;
+}
+
+.hud-logo {
+  width: 58px;
+  height: 58px;
+  background: rgba(0, 245, 200, 0.08);
+  font-size: 20px;
 }
 
 .hud-score-core {
-  min-height: 88px;
+  height: 84px;
   display: grid;
-  grid-template-columns: 1fr 116px 1fr;
+  grid-template-columns: 64px 1fr 64px;
   align-items: center;
-  padding: 8px 16px;
-  border-radius: 18px;
+  justify-items: center;
+  background: linear-gradient(180deg, rgba(7, 12, 19, 0.98), rgba(7, 12, 19, 0.76));
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  clip-path: polygon(0 0, 100% 0, 88% 100%, 12% 100%);
   text-align: center;
 }
 
 .hud-score-core > span {
   color: #ffffff;
-  font-size: clamp(48px, 4.2vw, 76px);
+  font-size: clamp(28px, 2.3vw, 46px);
   font-weight: 950;
-  line-height: 1;
-  text-shadow: 0 0 24px rgba(255, 184, 79, 0.28);
+}
+
+.hud-score-core > span:first-child {
+  color: #00f5c8;
+}
+
+.hud-score-core > span:last-child {
+  color: #9655ff;
+}
+
+.hud-score-core strong,
+.hud-score-core small {
+  display: block;
+  text-transform: uppercase;
 }
 
 .hud-score-core strong {
-  display: block;
-  color: #f9d08a;
-  font-size: 28px;
-  font-weight: 950;
-  line-height: 1;
+  color: #ffffff;
+  font-size: clamp(15px, 1.3vw, 25px);
+  font-weight: 900;
 }
 
 .hud-score-core small {
-  display: block;
-  margin-top: 8px;
-  color: rgba(255, 255, 255, 0.48);
+  margin-top: 2px;
+  color: rgba(255, 255, 255, 0.76);
   font-size: 10px;
   font-weight: 900;
-  letter-spacing: 1px;
 }
 
-.hud-map-strip {
+.ingame-player-panel {
   position: absolute;
-  top: 142px;
-  left: 50%;
-  z-index: 4;
-  transform: translateX(-50%);
-  min-width: 500px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-  padding: 0 18px;
-  border-radius: 999px;
+  bottom: 58px;
+  left: 42px;
+  width: min(330px, 22vw);
+  filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.5));
 }
 
-.hud-map-strip span {
-  color: #ffbd62;
-  font-size: 11px;
-  font-weight: 950;
-  letter-spacing: 1px;
-}
-
-.hud-map-strip strong {
-  color: #ffffff;
-  font-size: 14px;
+.ingame-player-name {
+  width: max-content;
+  max-width: 100%;
+  margin: 0 0 8px;
+  padding: 4px 18px 5px;
+  background: rgba(0, 245, 200, 0.95);
+  color: #061015;
+  font-size: clamp(14px, 1.25vw, 24px);
   font-weight: 950;
   text-transform: uppercase;
-}
-
-.hud-roster {
-  position: absolute;
-  top: 220px;
-  z-index: 3;
-  width: 310px;
-  display: grid;
-  gap: 8px;
-  padding: 14px;
-  border-radius: 18px;
-}
-
-.hud-roster-radiant {
-  left: 52px;
-}
-
-.hud-roster-dire {
-  right: 52px;
-}
-
-.hud-roster-row {
-  min-height: 54px;
-  display: grid;
-  grid-template-columns: 42px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  padding: 8px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.055);
-}
-
-.hud-roster-empty {
-  min-height: 54px;
-  display: grid;
-  place-items: center;
-  border: 1px dashed rgba(255, 255, 255, 0.18);
-  border-radius: 12px;
-  color: rgba(255, 255, 255, 0.58);
-  font-size: 12px;
-  font-weight: 950;
-}
-
-.hud-roster-row-active {
-  border: 1px solid rgba(249, 208, 138, 0.82);
-  background: rgba(249, 208, 138, 0.13);
-}
-
-.hud-hero-icon {
-  width: 38px;
-  height: 38px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 11px;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 65, 35, 0.85),
-    rgba(255, 205, 103, 0.9)
-  );
-  color: #15100b;
-  font-size: 12px;
-  font-weight: 950;
-}
-
-.hud-roster-dire .hud-hero-icon {
-  background: linear-gradient(
-    135deg,
-    rgba(126, 66, 255, 0.9),
-    rgba(37, 215, 255, 0.86)
-  );
-  color: #ffffff;
-}
-
-.hud-roster-row strong {
-  display: block;
-  overflow: hidden;
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 950;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hud-roster-row small {
-  display: block;
-  overflow: hidden;
-  margin-top: 2px;
-  color: rgba(255, 255, 255, 0.48);
-  font-size: 11px;
-  font-weight: 800;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hud-kda {
-  color: #f9d08a;
-  font-size: 13px;
-  font-weight: 950;
-}
-
-.hud-focus-card {
-  position: absolute;
-  left: 50%;
-  bottom: 170px;
-  z-index: 3;
-  width: min(48%, 640px);
-  transform: translateX(-50%);
-  overflow: hidden;
-  border-radius: 22px;
-}
-
-.hud-focus-header {
-  min-height: 52px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 0 18px;
-  background: linear-gradient(
-    90deg,
-    rgba(255, 61, 34, 0.55),
-    rgba(126, 66, 255, 0.48)
-  );
-}
-
-.hud-focus-header strong {
-  color: #ffffff;
-  font-size: 24px;
-  font-weight: 950;
-  text-transform: uppercase;
-}
-
-.hud-focus-body {
-  display: grid;
-  grid-template-columns: 230px minmax(0, 1fr);
-  gap: 18px;
-  padding: 18px;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 100%, 0 100%);
 }
 
 .hud-camera,
 .hud-camera-placeholder {
   width: 100%;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 16 / 10;
   border: 0;
-  border-radius: 16px;
-  background: #0a0c10;
   object-fit: cover;
+}
+
+.hud-camera {
+  background: #02060a;
 }
 
 .hud-camera-placeholder {
   display: grid;
   place-items: center;
+  padding: 18px;
+  background:
+    linear-gradient(135deg, rgba(0, 245, 200, 0.14), transparent 34%),
+    rgba(2, 6, 10, 0.88);
+  border: 2px solid rgba(0, 245, 200, 0.9);
+  color: rgba(255, 255, 255, 0.72);
   text-align: center;
-  border: 1px dashed rgba(255, 255, 255, 0.24);
-  color: rgba(255, 255, 255, 0.52);
+  text-transform: uppercase;
 }
 
 .hud-camera-placeholder span,
@@ -389,452 +264,475 @@
 }
 
 .hud-camera-placeholder strong {
-  margin-top: -18px;
-  color: rgba(255, 255, 255, 0.82);
+  color: #ffffff;
   font-size: 14px;
-  font-weight: 950;
-  letter-spacing: 1px;
-}
-
-.hud-focus-info small {
-  color: rgba(255, 255, 255, 0.5);
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-}
-
-.hud-focus-info h2 {
-  margin: 8px 0 0;
-  color: #ffffff;
-  font-size: clamp(34px, 4vw, 58px);
-  line-height: 0.95;
-  letter-spacing: -2px;
-}
-
-.hud-focus-info p {
-  margin: 10px 0 16px;
-  color: #f9d08a;
-  font-size: 16px;
-  font-weight: 950;
-  text-transform: uppercase;
-}
-
-.hud-focus-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.hud-focus-stats span,
-.hud-stat-card {
-  min-height: 62px;
-  padding: 10px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.065);
-  color: rgba(255, 255, 255, 0.56);
-  font-size: 11px;
-  font-weight: 950;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
-}
-
-.hud-focus-stats strong,
-.hud-stat-card strong {
-  display: block;
-  margin-top: 5px;
-  color: #ffffff;
-  font-size: 20px;
-}
-
-.hud-player-profile-link {
-  width: fit-content;
-  min-height: 36px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-top: 12px;
-  border: 1px solid rgba(0, 220, 255, 0.38);
-  border-radius: 10px;
-  background: rgba(0, 220, 255, 0.08);
-  color: #73ecff;
-  padding: 0 12px;
-  font-size: 12px;
   font-weight: 900;
 }
 
-.hud-player-profile-link:hover {
-  background: rgba(0, 220, 255, 0.15);
+.ingame-player-panel .hud-camera,
+.ingame-player-panel .hud-camera-placeholder {
+  border: 2px solid rgba(0, 245, 200, 0.9);
+  box-shadow: 0 0 24px rgba(0, 245, 200, 0.26);
 }
 
-.hud-webcam-pair {
+.ingame-team-emblem {
   position: absolute;
-  left: 52px;
-  right: 52px;
-  bottom: 32px;
-  z-index: 2;
-  display: grid;
-  grid-template-columns: 250px 250px;
-  justify-content: space-between;
-  pointer-events: none;
+  bottom: 46px;
+  width: clamp(82px, 8vw, 138px);
+  height: clamp(82px, 8vw, 138px);
+  background: rgba(3, 10, 15, 0.7);
+  border-width: 2px;
+  font-size: clamp(24px, 2.2vw, 42px);
+  opacity: 0.92;
 }
 
-.hud-webcam-pair > div {
-  padding: 10px;
-  border-radius: 16px;
+.ingame-team-emblem-home {
+  left: min(29vw, 520px);
 }
 
-.hud-webcam-pair .hud-camera,
-.hud-webcam-pair .hud-camera-placeholder {
-  margin-top: 6px;
-  border-radius: 12px;
-}
-
-.hud-bottom-panel {
-  position: absolute;
-  left: 50%;
-  bottom: 32px;
-  z-index: 3;
-  width: min(820px, calc(100% - 620px));
-  min-height: 92px;
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 8px;
-  padding: 10px;
-  transform: translateX(-50%);
-  border-radius: 18px;
-}
-
-.hud-stat-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: auto;
-}
-
-.hud-stat-card-active {
-  border: 1px solid rgba(249, 208, 138, 0.82);
-  background: rgba(249, 208, 138, 0.14);
-}
-
-.hud-stat-card strong {
-  font-size: 18px;
-}
-
-.hud-stat-card span {
-  overflow: hidden;
-  color: rgba(255, 255, 255, 0.52);
-  font-size: 10px;
-  font-weight: 850;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dota-hud-blue .hud-focus-header {
-  background: linear-gradient(
-    90deg,
-    rgba(0, 190, 255, 0.5),
-    rgba(68, 93, 255, 0.48)
-  );
-}
-
-.dota-hud-blue .hud-team-radiant .hud-logo,
-.dota-hud-blue .hud-hero-icon {
-  background: linear-gradient(135deg, #0edbff, #4d6bff);
-  color: #ffffff;
-}
-
-.dota-hud-gold .hud-focus-header {
-  background: linear-gradient(
-    90deg,
-    rgba(255, 174, 48, 0.55),
-    rgba(255, 69, 69, 0.42)
-  );
-}
-
-.dota-hud-gold .hud-team-radiant .hud-logo,
-.dota-hud-gold .hud-hero-icon {
-  background: linear-gradient(135deg, #ffb13d, #ff5b2e);
-}
-
-.hud-mode-player,
-.hud-mode-teams,
-.hud-mode-pause {
-  display: grid;
-  place-items: center;
-  padding: 42px;
-}
-
-.dota-hud-clean .hud-mode-player,
-.dota-hud-clean .hud-mode-teams,
-.dota-hud-clean .hud-mode-pause {
-  padding: 64px;
-}
-
-.broadcast-mode-kicker {
-  color: #f9d08a;
-  font-size: 14px;
-  font-weight: 950;
-  letter-spacing: 3px;
-  text-transform: uppercase;
+.ingame-team-emblem-away {
+  right: 54px;
 }
 
 .broadcast-mode-empty {
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
-  width: 100%;
-  height: 100%;
   color: #ffffff;
-}
-
-.broadcast-player-mode,
-.broadcast-teams-mode,
-.broadcast-pause-mode {
-  position: relative;
-  z-index: 3;
-  width: min(1180px, 100%);
-  display: grid;
-  gap: 28px;
-}
-
-.broadcast-player-mode {
-  align-items: center;
-}
-
-.broadcast-player-card {
-  display: grid;
-  grid-template-columns: 420px minmax(0, 1fr);
-  gap: 28px;
-  padding: 28px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 28px;
-  background:
-    radial-gradient(circle at 12% 16%, rgba(255, 76, 32, 0.24), transparent 34%),
-    radial-gradient(circle at 86% 30%, rgba(126, 66, 255, 0.24), transparent 36%),
-    rgba(8, 8, 12, 0.86);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 30px 80px rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(14px);
-}
-
-.broadcast-player-camera .hud-camera,
-.broadcast-player-camera .hud-camera-placeholder {
-  border-radius: 22px;
-}
-
-.broadcast-player-info {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-.broadcast-player-info > span {
-  color: rgba(255, 255, 255, 0.58);
-  font-size: 14px;
-  font-weight: 950;
-  letter-spacing: 2px;
+  font-weight: 900;
   text-transform: uppercase;
 }
 
-.broadcast-player-info h1 {
-  margin: 14px 0 0;
-  color: #ffffff;
-  font-size: clamp(64px, 8vw, 128px);
-  line-height: 0.88;
+.intro-screen,
+.caster-screen,
+.waiting-screen,
+.player-popup-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.intro-screen {
+  display: grid;
+  grid-template-rows: 190px 1fr 120px;
+  align-items: center;
+  padding: 64px 88px;
+}
+
+.intro-topline {
+  align-self: start;
+  justify-self: center;
+  display: grid;
+  gap: 8px;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.intro-topline span {
+  color: #f3f6fb;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(42px, 5vw, 90px);
+  font-weight: 900;
+  line-height: 0.92;
+  text-shadow: 0 12px 30px rgba(0, 0, 0, 0.54);
+}
+
+.intro-topline strong,
+.intro-footer,
+.studio-lower,
+.waiting-badge {
+  color: rgba(255, 255, 255, 0.82);
+  font-size: clamp(13px, 1vw, 18px);
+  font-weight: 900;
   letter-spacing: 0;
   text-transform: uppercase;
 }
 
-.broadcast-player-info p {
-  margin: 18px 0 26px;
-  color: #f9d08a;
-  font-size: 28px;
-  font-weight: 950;
-  text-transform: uppercase;
-}
-
-.broadcast-score-strip {
-  min-height: 74px;
+.intro-versus {
+  width: min(1340px, 92vw);
+  margin: 0 auto;
   display: grid;
-  grid-template-columns: 1fr 180px 1fr;
+  grid-template-columns: minmax(0, 1fr) 120px minmax(0, 1fr);
   align-items: center;
-  gap: 20px;
-  padding: 0 26px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 999px;
-  background: rgba(8, 8, 12, 0.82);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.32);
-  backdrop-filter: blur(12px);
+  gap: 32px;
 }
 
-.broadcast-score-strip strong {
-  overflow: hidden;
-  color: #ffffff;
-  font-size: 22px;
-  font-weight: 950;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.broadcast-score-strip strong:last-child {
-  text-align: right;
-}
-
-.broadcast-score-strip span {
-  color: #f9d08a;
-  font-size: 40px;
-  font-weight: 950;
+.intro-team {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
   text-align: center;
 }
 
-.broadcast-teams-title {
+.intro-logo {
+  width: clamp(180px, 18vw, 310px);
+  height: clamp(180px, 18vw, 310px);
+  background:
+    radial-gradient(circle, rgba(0, 245, 200, 0.22), transparent 66%),
+    rgba(2, 8, 14, 0.56);
+  border-width: 2px;
+  border-radius: 50%;
+  font-size: clamp(52px, 5vw, 92px);
+  box-shadow: 0 0 80px rgba(0, 245, 200, 0.22);
+}
+
+.intro-team-away .intro-logo {
+  background:
+    radial-gradient(circle, rgba(150, 85, 255, 0.22), transparent 66%),
+    rgba(2, 8, 14, 0.56);
+  box-shadow: 0 0 80px rgba(150, 85, 255, 0.24);
+}
+
+.intro-team small {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 15px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.intro-team h1 {
+  max-width: 100%;
+  margin: 0;
+  color: #ffffff;
+  font-size: clamp(34px, 4vw, 76px);
+  font-weight: 950;
+  line-height: 0.98;
+  text-transform: uppercase;
+}
+
+.intro-vs {
   display: grid;
-  grid-template-columns: 1fr 140px 1fr;
+  place-items: center;
+  color: #ffffff;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(42px, 4vw, 82px);
+  font-weight: 900;
+  text-shadow: 0 0 24px rgba(255, 255, 255, 0.24);
+}
+
+.intro-footer,
+.studio-lower {
+  justify-self: center;
+  width: min(620px, 80vw);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 24px;
   text-align: center;
 }
 
-.broadcast-teams-title h1 {
-  margin: 0;
-  color: #ffffff;
-  font-size: clamp(42px, 5vw, 82px);
-  line-height: 0.95;
-  letter-spacing: 0;
-  text-transform: uppercase;
+.intro-footer span:first-child,
+.studio-lower span:first-child {
+  text-align: right;
 }
 
-.broadcast-teams-title span {
-  color: #f9d08a;
-  font-size: 52px;
-  font-weight: 950;
+.intro-footer span:last-child,
+.studio-lower span:last-child {
+  text-align: left;
 }
 
-.broadcast-teams-grid {
+.caster-screen {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: 118px 1fr 96px;
   gap: 26px;
+  padding: 34px 90px 52px;
 }
 
-.broadcast-team-card {
-  min-height: 500px;
-  display: grid;
-  grid-template-rows: auto auto 1fr;
-  gap: 18px;
-  padding: 28px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 28px;
-  background: rgba(8, 8, 12, 0.84);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 30px 80px rgba(0, 0, 0, 0.38);
-  backdrop-filter: blur(14px);
-}
-
-.broadcast-team-radiant {
-  background:
-    radial-gradient(circle at top left, rgba(255, 76, 32, 0.22), transparent 36%),
-    rgba(8, 8, 12, 0.84);
-}
-
-.broadcast-team-dire {
-  background:
-    radial-gradient(circle at top right, rgba(126, 66, 255, 0.24), transparent 36%),
-    rgba(8, 8, 12, 0.84);
-}
-
-.broadcast-team-logo {
-  width: 86px;
+.studio-header {
+  justify-self: center;
+  width: min(1260px, 86vw);
   height: 86px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 24px;
-  background: linear-gradient(135deg, #ff3b22, #ffb84f);
-  color: #ffffff;
-  font-size: 28px;
-  font-weight: 950;
-}
-
-.broadcast-team-dire .broadcast-team-logo {
-  background: linear-gradient(135deg, #7e42ff, #25d7ff);
-}
-
-.broadcast-team-card h2 {
-  margin: 0;
-  color: #ffffff;
-  font-size: 36px;
-  line-height: 1;
-  text-transform: uppercase;
-}
-
-.broadcast-team-roster {
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) 160px minmax(0, 1fr);
+  align-items: center;
+  background: rgba(5, 10, 16, 0.78);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.18);
+  clip-path: polygon(5% 0, 95% 0, 100% 100%, 0 100%);
 }
 
-.broadcast-team-roster div {
-  min-height: 58px;
+.studio-header > div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 0 48px;
+}
+
+.studio-header > div:last-child {
+  justify-items: end;
+  text-align: right;
+}
+
+.studio-header > .studio-score {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 0 16px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.065);
+  justify-content: center;
+  padding: 0;
+  white-space: nowrap;
 }
 
-.broadcast-team-roster strong {
-  color: #ffffff;
-  font-size: 18px;
-  font-weight: 950;
-}
-
-.broadcast-team-roster span {
-  color: rgba(255, 255, 255, 0.56);
-  font-size: 13px;
-  font-weight: 850;
-  text-transform: uppercase;
-}
-
-.broadcast-pause-mode {
-  width: min(1000px, 100%);
-  justify-items: center;
-  text-align: center;
-  padding: 60px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 34px;
-  background:
-    radial-gradient(circle at 50% 12%, rgba(255, 189, 98, 0.16), transparent 38%),
-    rgba(8, 8, 12, 0.86);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 30px 80px rgba(0, 0, 0, 0.42);
-  backdrop-filter: blur(14px);
-}
-
-.broadcast-pause-mode h1 {
-  margin: 0;
-  color: #ffffff;
-  font-size: clamp(92px, 14vw, 190px);
-  line-height: 0.84;
-  letter-spacing: 0;
-}
-
-.broadcast-pause-mode p {
-  margin: 0;
-  color: #f9d08a;
-  font-size: 30px;
-  font-weight: 950;
-  text-transform: uppercase;
-}
-
-.broadcast-pause-mode small {
+.studio-header span {
   color: rgba(255, 255, 255, 0.58);
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.studio-header strong {
+  overflow: hidden;
+  color: #ffffff;
+  font-size: clamp(18px, 1.7vw, 32px);
+  font-weight: 950;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.studio-score {
+  color: #ffffff;
+  font-size: clamp(32px, 2.7vw, 52px);
+  font-weight: 950;
+}
+
+.caster-frame {
+  align-self: center;
+  justify-self: center;
+  width: min(1260px, 78vw);
+  aspect-ratio: 16 / 9;
+  padding: 12px;
+  background:
+    linear-gradient(90deg, rgba(0, 245, 200, 0.82), rgba(150, 85, 255, 0.82)),
+    rgba(255, 255, 255, 0.1);
+  clip-path: polygon(2% 0, 98% 0, 100% 5%, 100% 95%, 98% 100%, 2% 100%, 0 95%, 0 5%);
+}
+
+.caster-camera-placeholder {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.08), transparent 42%),
+    #101820;
+  clip-path: polygon(2% 0, 98% 0, 100% 5%, 100% 95%, 98% 100%, 2% 100%, 0 95%, 0 5%);
+  color: rgba(255, 255, 255, 0.76);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.caster-camera-placeholder span,
+.caster-camera-placeholder strong {
+  display: block;
+}
+
+.caster-camera-placeholder strong {
+  margin-top: 8px;
+  color: #ffffff;
+  font-size: clamp(40px, 5vw, 88px);
+  font-weight: 950;
+}
+
+.waiting-screen {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 18px;
+  padding: 80px;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.waiting-badge {
+  color: #00f5c8;
+}
+
+.waiting-screen h1 {
+  margin: 0;
+  color: #ffffff;
+  font-size: clamp(68px, 7vw, 138px);
+  font-weight: 950;
+  line-height: 0.92;
+}
+
+.waiting-screen p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: clamp(20px, 2vw, 38px);
+  font-weight: 900;
+}
+
+.waiting-timer {
+  color: #00f5c8;
+  font-size: clamp(92px, 9vw, 180px);
+  font-weight: 950;
+  line-height: 0.9;
+  text-shadow: 0 0 34px rgba(0, 245, 200, 0.42);
+}
+
+.waiting-matchup {
+  width: min(1120px, 86vw);
+  height: 120px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr);
+  align-items: center;
+  margin-top: 28px;
+}
+
+.waiting-matchup > div {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 0 34px;
+  background: rgba(4, 12, 18, 0.76);
+  border: 1px solid currentColor;
+  color: #00f5c8;
+}
+
+.waiting-matchup > div:first-child {
+  clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 100%, 0 100%);
+}
+
+.waiting-matchup > div:last-child {
+  justify-content: flex-end;
+  color: #9655ff;
+  clip-path: polygon(30px 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.waiting-matchup span {
+  display: grid;
+  place-items: center;
+  width: 70px;
+  height: 70px;
+  border: 1px solid currentColor;
   font-size: 24px;
   font-weight: 950;
+}
+
+.waiting-matchup strong {
+  overflow: hidden;
+  color: #ffffff;
+  font-size: clamp(18px, 2vw, 34px);
+  font-weight: 950;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.waiting-matchup b {
+  display: grid;
+  place-items: center;
+  height: 86px;
+  background: #071017;
+  color: #ffffff;
+  font-size: 24px;
+  font-weight: 950;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.player-popup-overlay {
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  padding-bottom: 19vh;
+}
+
+.player-popup-card {
+  width: min(1320px, 84vw);
+  min-height: 178px;
+  display: grid;
+  grid-template-columns: 170px minmax(260px, 1fr) minmax(560px, 1.15fr);
+  align-items: center;
+  gap: 28px;
+  padding: 22px 48px 22px 28px;
+  background:
+    linear-gradient(90deg, rgba(0, 245, 200, 0.2), transparent 24%, transparent 78%, rgba(0, 245, 200, 0.08)),
+    rgba(3, 10, 14, 0.92);
+  border: 2px solid rgba(0, 245, 200, 0.9);
+  box-shadow: 0 0 54px rgba(0, 245, 200, 0.17);
+  clip-path: polygon(2.5% 0, 100% 0, 97.5% 100%, 0 100%);
+}
+
+.player-popup-logo {
+  width: 118px;
+  height: 118px;
+  justify-self: center;
+  background: rgba(0, 245, 200, 0.1);
+  border-width: 2px;
+  border-radius: 50%;
+  font-size: 38px;
+}
+
+.player-popup-identity h1 {
+  margin: 0 0 10px;
+  color: #00f5c8;
+  font-size: clamp(34px, 3.2vw, 58px);
+  font-weight: 950;
+  line-height: 0.9;
+  text-transform: uppercase;
+}
+
+.player-popup-identity span,
+.player-popup-identity small {
+  display: block;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: clamp(14px, 1.2vw, 22px);
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.player-popup-identity small {
+  margin-top: 8px;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.player-popup-stats {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 0;
+}
+
+.player-popup-stats div {
+  min-width: 0;
+  padding: 0 26px;
+  border-left: 1px solid rgba(0, 245, 200, 0.42);
+  text-align: center;
+}
+
+.player-popup-stats span {
+  display: block;
+  color: #00f5c8;
+  font-size: clamp(11px, 0.95vw, 17px);
+  font-weight: 950;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.player-popup-stats strong {
+  display: block;
+  margin-top: 12px;
+  color: #ffffff;
+  font-size: clamp(30px, 2.9vw, 52px);
+  font-weight: 950;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.dota-hud-blue .hud-team,
+.dota-hud-blue .ingame-player-name,
+.dota-hud-blue .waiting-badge,
+.dota-hud-blue .waiting-timer,
+.dota-hud-blue .player-popup-identity h1,
+.dota-hud-blue .player-popup-stats span {
+  color: #89c7ff;
+}
+
+.dota-hud-gold .hud-team,
+.dota-hud-gold .ingame-player-name,
+.dota-hud-gold .waiting-badge,
+.dota-hud-gold .waiting-timer,
+.dota-hud-gold .player-popup-identity h1,
+.dota-hud-gold .player-popup-stats span {
+  color: #ffcf75;
 }
 
 @media (max-width: 1100px) {
@@ -842,53 +740,26 @@
     overflow: auto;
   }
 
-  .dota-hud-preview .hud-topline {
-    grid-template-columns: 1fr;
-  }
-
-  .dota-hud-preview .hud-map-strip,
-  .dota-hud-preview .hud-roster,
-  .dota-hud-preview .hud-focus-card,
-  .dota-hud-preview .hud-webcam-pair,
-  .dota-hud-preview .hud-bottom-panel {
-    position: static;
-    transform: none;
-    width: auto;
-    margin: 14px 18px;
-  }
-
   .dota-hud-preview .dota-hud-stage {
-    height: auto;
-    min-height: 900px;
-    aspect-ratio: auto;
-    padding-top: 320px;
+    min-height: 720px;
+    aspect-ratio: 16 / 9;
   }
 
-  .dota-hud-preview .hud-bottom-panel {
-    grid-template-columns: repeat(2, 1fr);
+  .hud-topline {
+    width: 94vw;
   }
 
-  .dota-hud-preview .broadcast-player-mode,
-  .dota-hud-preview .broadcast-teams-mode,
-  .dota-hud-preview .broadcast-pause-mode {
-    width: auto;
-    margin: 24px;
+  .intro-screen,
+  .caster-screen,
+  .waiting-screen {
+    padding: 42px;
   }
 
-  .dota-hud-preview .broadcast-player-card,
-  .dota-hud-preview .broadcast-teams-grid,
-  .dota-hud-preview .broadcast-teams-title {
-    grid-template-columns: 1fr;
+  .player-popup-card {
+    grid-template-columns: 160px 1fr;
   }
 
-  .dota-hud-preview .broadcast-score-strip {
-    grid-template-columns: 1fr;
-    border-radius: 22px;
-    padding: 18px;
-  }
-
-  .dota-hud-preview .broadcast-score-strip strong,
-  .dota-hud-preview .broadcast-score-strip strong:last-child {
-    text-align: center;
+  .player-popup-stats {
+    grid-column: 1 / -1;
   }
 }
