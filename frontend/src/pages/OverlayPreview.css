@@ -257,6 +257,17 @@
   background: rgba(255, 255, 255, 0.055);
 }
 
+.hud-roster-empty {
+  min-height: 54px;
+  display: grid;
+  place-items: center;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 12px;
+  font-weight: 950;
+}
+
 .hud-roster-row-active {
   border: 1px solid rgba(249, 208, 138, 0.82);
   background: rgba(249, 208, 138, 0.13);
@@ -434,6 +445,26 @@
   margin-top: 5px;
   color: #ffffff;
   font-size: 20px;
+}
+
+.hud-player-profile-link {
+  width: fit-content;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12px;
+  border: 1px solid rgba(0, 220, 255, 0.38);
+  border-radius: 10px;
+  background: rgba(0, 220, 255, 0.08);
+  color: #73ecff;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.hud-player-profile-link:hover {
+  background: rgba(0, 220, 255, 0.15);
 }
 
 .hud-webcam-pair {

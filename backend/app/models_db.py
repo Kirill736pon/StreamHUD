@@ -217,6 +217,8 @@ class PlayerStats(Base):
 
     player_name: Mapped[str] = mapped_column(String(100), nullable=False)
     team: Mapped[str] = mapped_column(String(10), nullable=False)
+    role: Mapped[str] = mapped_column(String(50), default="Неизвестно", nullable=False)
+    hero: Mapped[str] = mapped_column(String(80), default="Неизвестно", nullable=False)
 
     goals: Mapped[int] = mapped_column(Integer, default=0)
     assists: Mapped[int] = mapped_column(Integer, default=0)

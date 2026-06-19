@@ -460,6 +460,261 @@
   color: #ff9b44;
 }
 
+.player-stats-panel {
+  margin-top: 28px;
+  padding: 24px;
+  border: 1px solid rgba(0, 220, 255, 0.26);
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgba(10, 28, 49, 0.95), rgba(5, 18, 35, 0.96));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.03),
+    0 22px 42px rgba(0, 0, 0, 0.24);
+}
+
+.player-stats-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.player-stats-header h3 {
+  margin: 0 0 8px;
+  color: #ffffff;
+  font-size: 20px;
+}
+
+.player-stats-header p {
+  max-width: 620px;
+  margin: 0;
+  color: rgba(236, 242, 252, 0.62);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.player-stats-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.stats-save-status {
+  min-width: 112px;
+  display: inline-flex;
+  justify-content: center;
+  padding: 9px 12px;
+  border-radius: 999px;
+  background: rgba(44, 255, 178, 0.1);
+  color: #2cffb2;
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.stats-save-status-saving {
+  background: rgba(0, 220, 255, 0.11);
+  color: #35e6ff;
+}
+
+.stats-save-status-failed {
+  background: rgba(255, 120, 40, 0.14);
+  color: #ff9b44;
+}
+
+.stats-secondary-button,
+.stats-save-button,
+.stats-delete-button,
+.player-stats-team-title button {
+  min-height: 40px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 900;
+  transition: 0.2s ease;
+}
+
+.stats-secondary-button,
+.player-stats-team-title button {
+  border: 1px solid rgba(0, 220, 255, 0.34);
+  background: rgba(0, 220, 255, 0.07);
+  color: #35e6ff;
+  padding: 0 14px;
+}
+
+.stats-secondary-button:hover:not(:disabled),
+.player-stats-team-title button:hover {
+  background: rgba(0, 220, 255, 0.14);
+}
+
+.stats-save-button {
+  border: none;
+  background: linear-gradient(90deg, #05dbff 0%, #ff8725 100%);
+  color: #ffffff;
+  padding: 0 16px;
+}
+
+.stats-save-button:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.stats-save-button:disabled,
+.stats-secondary-button:disabled,
+.stats-delete-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.stats-error-message {
+  margin: 0 0 16px;
+  color: #ff9b44;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.player-stats-empty,
+.player-stats-team-empty {
+  margin: 0;
+  border: 1px dashed rgba(0, 220, 255, 0.26);
+  border-radius: 12px;
+  background: rgba(4, 13, 27, 0.44);
+  color: rgba(236, 242, 252, 0.66);
+}
+
+.player-stats-empty {
+  padding: 28px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.player-stats-team-empty {
+  padding: 18px;
+  font-size: 13px;
+}
+
+.player-stats-teams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.player-stats-team {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.player-stats-team-title {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(4, 13, 27, 0.54);
+}
+
+.player-stats-team-title div {
+  display: grid;
+  gap: 4px;
+}
+
+.player-stats-team-title span,
+.stats-player-card span {
+  color: rgba(236, 242, 252, 0.68);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.player-stats-team-title strong {
+  color: #ffffff;
+  font-size: 16px;
+}
+
+.player-stats-team-home .player-stats-team-title {
+  border: 1px solid rgba(0, 220, 255, 0.24);
+}
+
+.player-stats-team-away .player-stats-team-title {
+  border: 1px solid rgba(255, 120, 40, 0.24);
+}
+
+.player-stats-cards {
+  display: grid;
+  gap: 12px;
+}
+
+.stats-player-card {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid rgba(0, 220, 255, 0.18);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.player-stats-team-away .stats-player-card {
+  border-color: rgba(255, 120, 40, 0.18);
+}
+
+.stats-player-main {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.3fr) minmax(110px, 0.9fr);
+  gap: 12px;
+}
+
+.stats-number-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(78px, 1fr));
+  gap: 10px;
+}
+
+.stats-player-card label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.stats-player-card input,
+.stats-player-card select {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  border: 1px solid rgba(0, 220, 255, 0.22);
+  border-radius: 9px;
+  outline: none;
+  background: rgba(4, 13, 27, 0.76);
+  color: #ffffff;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.stats-player-card input::placeholder {
+  color: rgba(226, 233, 245, 0.34);
+}
+
+.stats-card-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.stats-delete-button {
+  border: 1px solid rgba(255, 120, 40, 0.34);
+  background: rgba(255, 120, 40, 0.08);
+  color: #ff9b44;
+  padding: 0 14px;
+}
+
+.stats-delete-button:hover:not(:disabled) {
+  background: rgba(255, 120, 40, 0.15);
+}
+
 .hud-settings-panel {
   scroll-margin-top: 28px;
   margin-top: 28px;
@@ -591,6 +846,24 @@
   }
 
   .hud-settings-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .player-stats-header {
+    flex-direction: column;
+  }
+
+  .player-stats-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .player-stats-teams,
+  .stats-number-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stats-player-main {
     grid-template-columns: 1fr;
   }
 }

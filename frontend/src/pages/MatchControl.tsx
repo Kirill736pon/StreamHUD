@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type BackendMatch,
   createPlayerStatsRequest,
+  deletePlayerStatsRequest,
   getGameStateRequest,
   getOverlayConfigRequest,
   getPlayersRequest,
@@ -16,8 +17,28 @@ import {
   type HudStatsMode,
   type HudTheme,
   type OverlayConfig,
+  type PlayerStatsCreatePayload,
+  updatePlayerStatsRequest,
 } from "../api/client";
 import "./MatchControl.css";
+
+type PlayerTeam = "home" | "away";
+
+type PlayerStatsDraft = {
+  id: string;
+  match_id: string;
+  player_name: string;
+  team: PlayerTeam;
+  role: string;
+  hero: string;
+  goals: number;
+  assists: number;
+  yellow_cards: number;
+  red_cards: number;
+  shots: number;
+  shots_on_target: number;
+  isNew?: boolean;
+};
 
 type HudOverlaySettings = {
   homeCameraUrl: string;
@@ -40,10 +61,10 @@ const DEFAULT_HUD_SETTINGS: HudOverlaySettings = {
 };
 
 const MATCH_STATUS_OPTIONS: { value: MatchStatus; label: string }[] = [
-  { value: "scheduled", label: "Scheduled" },
-  { value: "live", label: "Live" },
-  { value: "paused", label: "Paused" },
-  { value: "finished", label: "Finished" },
+  { value: "scheduled", label: "Запланирован" },
+  { value: "live", label: "В эфире" },
+  { value: "paused", label: "Пауза" },
+  { value: "finished", label: "Завершён" },
 ];
 
 function normalizeMatchStatus(status: string): MatchStatus {
@@ -78,19 +99,19 @@ function formatTimer(totalSeconds: number) {
 }
 
 const DEMO_HOME_PLAYERS = [
-  { player_name: "Apex", goals: 14, assists: 2, red_cards: 0, shots: 104, shots_on_target: 126 },
-  { player_name: "Mars", goals: 0, assists: 1, red_cards: 0, shots: 72, shots_on_target: 82 },
-  { player_name: "Falcon", goals: 1, assists: 12, red_cards: 3, shots: 52, shots_on_target: 22 },
-  { player_name: "CoreOne", goals: 7, assists: 4, red_cards: 2, shots: 128, shots_on_target: 164 },
-  { player_name: "Rubick", goals: 2, assists: 10, red_cards: 4, shots: 61, shots_on_target: 38 },
+  { player_name: "Apex", role: "Мид", hero: "Invoker", goals: 14, assists: 2, red_cards: 0, shots: 10400, shots_on_target: 126 },
+  { player_name: "Mars", role: "Оффлейн", hero: "Mars", goals: 0, assists: 1, red_cards: 0, shots: 7200, shots_on_target: 82 },
+  { player_name: "Falcon", role: "Поддержка", hero: "Crystal Maiden", goals: 1, assists: 12, red_cards: 3, shots: 5200, shots_on_target: 22 },
+  { player_name: "CoreOne", role: "Керри", hero: "Juggernaut", goals: 7, assists: 4, red_cards: 2, shots: 12800, shots_on_target: 164 },
+  { player_name: "Rubick", role: "Роум", hero: "Rubick", goals: 2, assists: 10, red_cards: 4, shots: 6100, shots_on_target: 38 },
 ];
 
 const DEMO_AWAY_PLAYERS = [
-  { player_name: "Wolf", goals: 3, assists: 9, red_cards: 4, shots: 91, shots_on_target: 88 },
-  { player_name: "Hex", goals: 2, assists: 11, red_cards: 5, shots: 61, shots_on_target: 35 },
-  { player_name: "Blade", goals: 6, assists: 3, red_cards: 2, shots: 119, shots_on_target: 151 },
-  { player_name: "Nova", goals: 5, assists: 8, red_cards: 3, shots: 108, shots_on_target: 132 },
-  { player_name: "Shade", goals: 1, assists: 13, red_cards: 6, shots: 47, shots_on_target: 18 },
+  { player_name: "Wolf", role: "Оффлейн", hero: "Mars", goals: 3, assists: 9, red_cards: 4, shots: 9100, shots_on_target: 88 },
+  { player_name: "Hex", role: "Роум", hero: "Rubick", goals: 2, assists: 11, red_cards: 5, shots: 6100, shots_on_target: 35 },
+  { player_name: "Blade", role: "Керри", hero: "Phantom Assassin", goals: 6, assists: 3, red_cards: 2, shots: 11900, shots_on_target: 151 },
+  { player_name: "Nova", role: "Мид", hero: "Lina", goals: 5, assists: 8, red_cards: 3, shots: 10800, shots_on_target: 132 },
+  { player_name: "Shade", role: "Поддержка", hero: "Disruptor", goals: 1, assists: 13, red_cards: 6, shots: 4700, shots_on_target: 18 },
 ];
 
 function getHudSettingsStorageKey(matchId: string) {
@@ -163,19 +184,52 @@ function getRoundLabel(roundName: string) {
 
 function createPlayerDraft(
   matchId: string,
-  team: "home" | "away",
+  team: PlayerTeam,
   player: (typeof DEMO_HOME_PLAYERS)[number]
-) {
+): PlayerStatsCreatePayload {
   return {
     match_id: matchId,
     team,
     player_name: player.player_name,
+    role: player.role,
+    hero: player.hero,
     goals: player.goals,
     assists: player.assists,
     yellow_cards: 0,
     red_cards: player.red_cards,
     shots: player.shots,
     shots_on_target: player.shots_on_target,
+  };
+}
+
+function normalizePlayerTeam(team: string): PlayerTeam {
+  return team === "away" ? "away" : "home";
+}
+
+function playerToDraft(player: BackendPlayerStats): PlayerStatsDraft {
+  return {
+    ...player,
+    team: normalizePlayerTeam(player.team),
+    role: player.role || "Неизвестно",
+    hero: player.hero || "Неизвестно",
+  };
+}
+
+function createEmptyPlayer(matchId: string, team: PlayerTeam): PlayerStatsDraft {
+  return {
+    id: `new-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    match_id: matchId,
+    player_name: "",
+    team,
+    role: "",
+    hero: "",
+    goals: 0,
+    assists: 0,
+    yellow_cards: 0,
+    red_cards: 0,
+    shots: 0,
+    shots_on_target: 0,
+    isNew: true,
   };
 }
 
@@ -209,7 +263,11 @@ function MatchControl() {
   const [showWebcams, setShowWebcams] = useState(true);
   const [hudMode, setHudMode] = useState<HudMode>("full");
 
-  const [players, setPlayers] = useState<BackendPlayerStats[]>([]);
+  const [players, setPlayers] = useState<PlayerStatsDraft[]>([]);
+  const [statsSaveState, setStatsSaveState] = useState<
+    "idle" | "saved" | "saving" | "failed"
+  >("idle");
+  const [statsError, setStatsError] = useState("");
   const [savedMessage, setSavedMessage] = useState("");
 
   const selectedPlayerExists = useMemo(() => {
@@ -271,7 +329,7 @@ function MatchControl() {
       } catch {
         if (!isCancelled) {
           setBackendMessage(
-            "Настройки HUD взяты из браузера. Backend config пока недоступен."
+            "Настройки HUD взяты из браузера. Конфигурация backend пока недоступна."
           );
         }
       }
@@ -289,32 +347,13 @@ function MatchControl() {
 
     async function loadPlayers() {
       try {
-        let loadedPlayers = await getPlayersRequest(apiMatchId);
-
-        if (loadedPlayers.length === 0) {
-          const createdPlayers = await Promise.all([
-            ...DEMO_HOME_PLAYERS.map((player) =>
-              createPlayerStatsRequest(
-                apiMatchId,
-                createPlayerDraft(apiMatchId, "home", player)
-              )
-            ),
-            ...DEMO_AWAY_PLAYERS.map((player) =>
-              createPlayerStatsRequest(
-                apiMatchId,
-                createPlayerDraft(apiMatchId, "away", player)
-              )
-            ),
-          ]);
-
-          loadedPlayers = createdPlayers;
-        }
+        const loadedPlayers = await getPlayersRequest(apiMatchId);
 
         if (isCancelled) {
           return;
         }
 
-        setPlayers(loadedPlayers);
+        setPlayers(loadedPlayers.map(playerToDraft));
         setSelectedPlayerId((currentSelectedPlayerId) =>
           loadedPlayers.some((player) => player.id === currentSelectedPlayerId)
             ? currentSelectedPlayerId
@@ -580,7 +619,7 @@ function MatchControl() {
       );
     } catch {
       setSavedMessage(
-        "Настройки сохранены только в браузере. OBS не обновится, пока backend config недоступен."
+        "Настройки сохранены только в браузере. OBS не обновится, пока конфигурация backend недоступна."
       );
     }
 
@@ -588,6 +627,345 @@ function MatchControl() {
       setSavedMessage("");
     }, 3000);
   };
+
+  const updatePlayerField = <K extends keyof PlayerStatsDraft>(
+    playerId: string,
+    field: K,
+    value: PlayerStatsDraft[K]
+  ) => {
+    setStatsSaveState("idle");
+    setStatsError("");
+    setPlayers((currentPlayers) =>
+      currentPlayers.map((player) =>
+        player.id === playerId ? { ...player, [field]: value } : player
+      )
+    );
+  };
+
+  const updatePlayerNumberField = (
+    playerId: string,
+    field:
+      | "goals"
+      | "red_cards"
+      | "assists"
+      | "shots"
+      | "shots_on_target",
+    value: string
+  ) => {
+    const parsedValue = Number(value);
+    const safeValue = Number.isFinite(parsedValue)
+      ? Math.max(0, parsedValue)
+      : 0;
+
+    updatePlayerField(playerId, field, safeValue);
+  };
+
+  const handleAddPlayer = (team: PlayerTeam = "home") => {
+    setPlayers((currentPlayers) => [
+      ...currentPlayers,
+      createEmptyPlayer(apiMatchId, team),
+    ]);
+    setStatsSaveState("idle");
+    setStatsError("");
+  };
+
+  const handleCreateDemoPlayers = async () => {
+    setStatsSaveState("saving");
+    setStatsError("");
+
+    try {
+      const createdPlayers = await Promise.all([
+        ...DEMO_HOME_PLAYERS.map((player) =>
+          createPlayerStatsRequest(
+            apiMatchId,
+            createPlayerDraft(apiMatchId, "home", player)
+          )
+        ),
+        ...DEMO_AWAY_PLAYERS.map((player) =>
+          createPlayerStatsRequest(
+            apiMatchId,
+            createPlayerDraft(apiMatchId, "away", player)
+          )
+        ),
+      ]);
+
+      setPlayers((currentPlayers) => [
+        ...currentPlayers.filter((player) => !player.isNew),
+        ...createdPlayers.map(playerToDraft),
+      ]);
+      setSelectedPlayerId((currentSelectedPlayerId) =>
+        currentSelectedPlayerId || createdPlayers[0]?.id || ""
+      );
+      setStatsSaveState("saved");
+    } catch {
+      setStatsSaveState("failed");
+      setStatsError("Не удалось создать демо-игроков.");
+    }
+  };
+
+  const handleDeletePlayer = async (playerId: string) => {
+    const playerToDelete = players.find((player) => player.id === playerId);
+
+    if (!playerToDelete) {
+      return;
+    }
+
+    setStatsError("");
+
+    if (playerToDelete.isNew) {
+      setPlayers((currentPlayers) =>
+        currentPlayers.filter((player) => player.id !== playerId)
+      );
+      return;
+    }
+
+    setStatsSaveState("saving");
+
+    try {
+      await deletePlayerStatsRequest(apiMatchId, playerId);
+      setPlayers((currentPlayers) =>
+        currentPlayers.filter((player) => player.id !== playerId)
+      );
+      setSelectedPlayerId((currentSelectedPlayerId) =>
+        currentSelectedPlayerId === playerId ? "" : currentSelectedPlayerId
+      );
+      setStatsSaveState("saved");
+    } catch {
+      setStatsSaveState("failed");
+      setStatsError("Не удалось удалить игрока.");
+    }
+  };
+
+  const validatePlayerDrafts = () => {
+    for (const player of players) {
+      if (!player.player_name.trim()) {
+        return "Укажите имя игрока.";
+      }
+
+      if (player.team !== "home" && player.team !== "away") {
+        return "Команда должна быть Домашняя/Radiant или Гостевая/Dire.";
+      }
+
+      const statValues = [
+        player.goals,
+        player.red_cards,
+        player.assists,
+        player.shots,
+        player.shots_on_target,
+      ];
+
+      if (statValues.some((value) => value < 0)) {
+        return "Статистика не может быть отрицательной.";
+      }
+    }
+
+    return "";
+  };
+
+  const buildPlayerPayload = (
+    player: PlayerStatsDraft
+  ): PlayerStatsCreatePayload => ({
+    player_name: player.player_name.trim(),
+    team: player.team,
+    role: player.role.trim() || "Неизвестно",
+    hero: player.hero.trim() || "Неизвестно",
+    goals: Math.max(0, player.goals),
+    assists: Math.max(0, player.assists),
+    yellow_cards: 0,
+    red_cards: Math.max(0, player.red_cards),
+    shots: Math.max(0, player.shots),
+    shots_on_target: Math.max(0, player.shots_on_target),
+  });
+
+  const handleSaveStatistics = async () => {
+    const validationError = validatePlayerDrafts();
+
+    if (validationError) {
+      setStatsSaveState("failed");
+      setStatsError(validationError);
+      return;
+    }
+
+    setStatsSaveState("saving");
+    setStatsError("");
+
+    try {
+      const savedPlayers = await Promise.all(
+        players.map((player) => {
+          const payload = buildPlayerPayload(player);
+
+          if (player.isNew) {
+            return createPlayerStatsRequest(apiMatchId, {
+              ...payload,
+              match_id: apiMatchId,
+            });
+          }
+
+          return updatePlayerStatsRequest(apiMatchId, player.id, payload);
+        })
+      );
+
+      setPlayers(savedPlayers.map(playerToDraft));
+      setSelectedPlayerId((currentSelectedPlayerId) =>
+        savedPlayers.some((player) => player.id === currentSelectedPlayerId)
+          ? currentSelectedPlayerId
+          : savedPlayers[0]?.id || ""
+      );
+      setStatsSaveState("saved");
+    } catch {
+      setStatsSaveState("failed");
+      setStatsError("Не удалось сохранить статистику.");
+    }
+  };
+
+  const renderPlayerCard = (player: PlayerStatsDraft) => (
+    <article className="stats-player-card" key={player.id}>
+      <div className="stats-player-main">
+        <label>
+          <span>Имя игрока</span>
+          <input
+            value={player.player_name}
+            onChange={(event) =>
+              updatePlayerField(player.id, "player_name", event.target.value)
+            }
+            placeholder="Никнейм"
+          />
+        </label>
+
+        <label>
+          <span>Команда</span>
+          <select
+            value={player.team}
+            onChange={(event) =>
+              updatePlayerField(
+                player.id,
+                "team",
+                event.target.value as PlayerTeam
+              )
+            }
+          >
+            <option value="home">Домашняя / Radiant</option>
+            <option value="away">Гостевая / Dire</option>
+          </select>
+        </label>
+
+        <label>
+          <span>Роль</span>
+          <input
+            value={player.role}
+            onChange={(event) =>
+              updatePlayerField(player.id, "role", event.target.value)
+            }
+            placeholder="Неизвестно"
+          />
+        </label>
+
+        <label>
+          <span>Герой</span>
+          <input
+            value={player.hero}
+            onChange={(event) =>
+              updatePlayerField(player.id, "hero", event.target.value)
+            }
+            placeholder="Неизвестно"
+          />
+        </label>
+      </div>
+
+      <div className="stats-number-grid">
+        <label>
+          <span>Убийства</span>
+          <input
+            type="number"
+            min="0"
+            value={player.goals}
+            onChange={(event) =>
+              updatePlayerNumberField(player.id, "goals", event.target.value)
+            }
+          />
+        </label>
+
+        <label>
+          <span>Смерти</span>
+          <input
+            type="number"
+            min="0"
+            value={player.red_cards}
+            onChange={(event) =>
+              updatePlayerNumberField(player.id, "red_cards", event.target.value)
+            }
+          />
+        </label>
+
+        <label>
+          <span>Помощь</span>
+          <input
+            type="number"
+            min="0"
+            value={player.assists}
+            onChange={(event) =>
+              updatePlayerNumberField(player.id, "assists", event.target.value)
+            }
+          />
+        </label>
+
+        <label>
+          <span>Ценность</span>
+          <input
+            type="number"
+            min="0"
+            value={player.shots}
+            onChange={(event) =>
+              updatePlayerNumberField(player.id, "shots", event.target.value)
+            }
+          />
+        </label>
+
+        <label>
+          <span>Ластхиты</span>
+          <input
+            type="number"
+            min="0"
+            value={player.shots_on_target}
+            onChange={(event) =>
+              updatePlayerNumberField(
+                player.id,
+                "shots_on_target",
+                event.target.value
+              )
+            }
+          />
+        </label>
+      </div>
+
+      <div className="stats-card-footer">
+        <Link
+          to={`/matches/${apiMatchId}/players/${player.id}`}
+          className="player-profile-link"
+        >
+          Смотреть профиль
+        </Link>
+
+        <button
+          type="button"
+          className="stats-delete-button"
+          onClick={() => handleDeletePlayer(player.id)}
+          disabled={statsSaveState === "saving"}
+        >
+          Удалить
+        </button>
+      </div>
+    </article>
+  );
+
+  const homePlayers = players.filter((player) => player.team === "home");
+  const awayPlayers = players.filter((player) => player.team === "away");
+  const statsStatusLabel =
+    statsSaveState === "saving"
+      ? "Сохранение..."
+      : statsSaveState === "failed"
+        ? "Ошибка сохранения"
+        : "Сохранено";
 
   return (
     <main className="match-control-page">
@@ -675,7 +1053,7 @@ function MatchControl() {
           </div>
 
           <label className="match-status-select">
-            <span>Match status</span>
+            <span>Статус матча</span>
             <select
               value={matchStatus}
               onChange={(event) =>
@@ -748,6 +1126,110 @@ function MatchControl() {
         </div>
       </section>
 
+      <section className="player-stats-panel">
+        <div className="player-stats-header">
+          <div>
+            <h3>Игроки и статистика</h3>
+            <p>
+              Ручная статистика матча для HUD. Совместимые поля отображаются
+              как KDA, ценность и ластхиты.
+            </p>
+          </div>
+
+          <div className="player-stats-actions">
+            <span
+              className={`stats-save-status stats-save-status-${statsSaveState}`}
+            >
+              {statsStatusLabel}
+            </span>
+
+            <button
+              type="button"
+              className="stats-secondary-button"
+              onClick={() => handleAddPlayer("home")}
+            >
+              Добавить игрока
+            </button>
+
+            {players.length === 0 && (
+              <button
+                type="button"
+                className="stats-secondary-button"
+                onClick={handleCreateDemoPlayers}
+                disabled={statsSaveState === "saving"}
+              >
+                Создать демо-игроков
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="stats-save-button"
+              onClick={handleSaveStatistics}
+              disabled={statsSaveState === "saving"}
+            >
+              Сохранить статистику
+            </button>
+          </div>
+        </div>
+
+        {statsError && <p className="stats-error-message">{statsError}</p>}
+
+        {players.length === 0 ? (
+          <div className="player-stats-empty">
+            Игроков пока нет. Добавьте игроков, чтобы показать статистику в HUD.
+          </div>
+        ) : (
+          <div className="player-stats-teams">
+            <div className="player-stats-team player-stats-team-home">
+              <div className="player-stats-team-title">
+                <div>
+                  <span>Домашняя / Radiant</span>
+                  <strong>{homeTeam}</strong>
+                </div>
+
+                <button type="button" onClick={() => handleAddPlayer("home")}>
+                  Добавить
+                </button>
+              </div>
+
+              <div className="player-stats-cards">
+                {homePlayers.length > 0 ? (
+                  homePlayers.map(renderPlayerCard)
+                ) : (
+                  <p className="player-stats-team-empty">
+                    Игроков Radiant пока нет.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="player-stats-team player-stats-team-away">
+              <div className="player-stats-team-title">
+                <div>
+                  <span>Гостевая / Dire</span>
+                  <strong>{awayTeam}</strong>
+                </div>
+
+                <button type="button" onClick={() => handleAddPlayer("away")}>
+                  Добавить
+                </button>
+              </div>
+
+              <div className="player-stats-cards">
+                {awayPlayers.length > 0 ? (
+                  awayPlayers.map(renderPlayerCard)
+                ) : (
+                  <p className="player-stats-team-empty">
+                    Игроков Dire пока нет.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
       <section id="hud-settings" className="hud-settings-panel">
         <div className="hud-settings-intro">
           <h3>Настройки Dota HUD</h3>
@@ -759,15 +1241,15 @@ function MatchControl() {
 
         <div className="hud-settings-grid">
           <label>
-            <span>HUD mode</span>
+            <span>Режим HUD</span>
             <select
               value={hudMode}
               onChange={(event) => setHudMode(event.target.value as HudMode)}
             >
-              <option value="full">Full HUD - игровой overlay</option>
-              <option value="player">Player Card - карточка игрока</option>
-              <option value="teams">Teams Intro - команды</option>
-              <option value="pause">Pause Screen - пауза</option>
+              <option value="full">Полный HUD - игровой overlay</option>
+              <option value="player">Карточка игрока</option>
+              <option value="teams">Представление команд</option>
+              <option value="pause">Экран паузы</option>
             </select>
           </label>
 
@@ -793,21 +1275,21 @@ function MatchControl() {
                 setSelectedStatsMode(event.target.value as HudStatsMode)
               }
             >
-              <option value="full">Full: KDA + Net Worth + Last Hits</option>
-              <option value="combat">Combat: KDA + Hero + Role</option>
-              <option value="economy">Economy: Net Worth + Last Hits</option>
+              <option value="full">Полный: KDA + ценность + ластхиты</option>
+              <option value="combat">Бой: KDA + герой + роль</option>
+              <option value="economy">Экономика: ценность + ластхиты</option>
             </select>
           </label>
 
           <label>
-            <span>HUD theme</span>
+            <span>Тема HUD</span>
             <select
               value={hudTheme}
               onChange={(event) => setHudTheme(event.target.value as HudTheme)}
             >
-              <option value="red">Red / Dire style</option>
-              <option value="blue">Blue / Cyber style</option>
-              <option value="gold">Gold / Event style</option>
+              <option value="red">Красная / стиль Dire</option>
+              <option value="blue">Синяя / кибер-стиль</option>
+              <option value="gold">Золотая / стиль события</option>
             </select>
           </label>
         </div>
@@ -823,7 +1305,7 @@ function MatchControl() {
 
         <div className="hud-settings-grid">
           <label>
-            <span>Radiant webcam URL</span>
+            <span>URL камеры Radiant</span>
             <input
               value={homeCameraUrl}
               onChange={(event) => setHomeCameraUrl(event.target.value)}
@@ -832,7 +1314,7 @@ function MatchControl() {
           </label>
 
           <label>
-            <span>Dire webcam URL</span>
+            <span>URL камеры Dire</span>
             <input
               value={awayCameraUrl}
               onChange={(event) => setAwayCameraUrl(event.target.value)}

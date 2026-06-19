@@ -71,6 +71,7 @@ app.include_router(tournaments_router.router)
 app.include_router(matches_router.router)
 app.include_router(score_timer_router.router)
 app.include_router(player_stats_router.router)
+app.include_router(player_stats_router.profile_router)
 app.include_router(overlay_router.router)
 app.include_router(tournament_bracket_router.router)
 
