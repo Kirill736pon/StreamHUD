@@ -19,3 +19,9 @@ A PBI may be marked `Done` only when both:
 - [ ] No console errors or warnings
 - [ ] Documentation updated if applicable
 - [ ] Changelog entry added if user-visible
+
+## Changelog Requirements
+
+- [ ] For every user-visible change, an entry is added to `CHANGELOG.md` under `[Unreleased]` with the appropriate category (Added, Changed, Fixed, etc.)
+- [ ] The `CHANGELOG.md` entry is linked to the corresponding issue number
+- [ ] If the change is not user-visible, the "Not applicable" checkbox in the MR template must be checked
