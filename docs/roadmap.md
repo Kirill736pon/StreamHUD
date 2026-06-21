@@ -1,6 +1,6 @@
 # Roadmap
 
-## Sprint 1 (Start Date - End Date)
+## Sprint 1 (01.06.26 - 07.06.26)
 
 **Sprint Goal:** Establish core HUD overlay foundation
 
@@ -12,7 +12,7 @@
 - US-08: Manual Match Result Entry
 - Supporting technical work for overlay infrastructure
 
-## Sprint 2 (Start Date - End Date)
+## Sprint 2 (08.06.26 - 14.06.26)
 
 **Sprint Goal:** Expand HUD functionality with customization and statistics
 
@@ -22,9 +22,8 @@
 - US-04: Design Customization
 - US-02: Player and Match Statistics
 - US-01: Tournament Tables (partial)
-- US-11: Team Webcams
 
-## Sprint 3 (Start Date - End Date)
+## Sprint 3 (15.06.26 - 21.06.26)
 
 **Sprint Goal:** Complete tournament features and polish
 
@@ -35,3 +34,17 @@
 - US-05: Real-time Tournament Updates
 - US-10: Match History
 - US-01: Tournament Tables (completion)
+- US-11: Webcam integration via OBS NDI (partial)
+
+## Sprint 4 (22.06.26 - 28.06.26) — *Integration & Tournament Readiness*
+
+**Sprint Goal:** Finalise Dota 2 HUD integration, webcam support, and prepare for live tournament broadcast on June 24.
+
+**Focus:** Webcam integration, Dota 2 API, tournament-specific overlays.
+
+**Planned Items:**
+- US-11: Webcam integration via OBS NDI (completion)
+- US-12: Dota 2 API integration for camera switching
+- US-13: Tournament broadcast overlays
+- Full integration testing session with customer (June 23, evening)
+- Final deployment for live tournament (June 24)
