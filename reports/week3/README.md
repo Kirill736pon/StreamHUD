@@ -49,8 +49,8 @@ Additional stories completed beyond MVP v1 core scope:
 | ID | Short title | MoSCoW | Sprint | Work Status |
 |----|-------------|--------|--------|-------------|
 | US-09 | Match schedule with date and time | Should Have | Sprint 3 | Done |
-| US-05 | Real-time tournament updates | Could Have | Sprint 3 | Done |
-| US-10 | Match history with pagination | Could Have | Sprint 3 | Done |
+| US-05 | Real-time tournament updates | Could Have | Sprint 3 | In Progress |
+| US-10 | Match history with pagination | Could Have | Sprint 3 | In Progress |
 
 Removed: US-07 (Audience polls) — *Could Have*, removed from backlog.
 
