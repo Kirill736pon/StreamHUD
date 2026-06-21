@@ -130,11 +130,11 @@ The product has been deployed on a university-provided VM and is accessible via 
 ## Contribution traceability
 
 | Team member | Issues authored | MRs authored | Reviewed |
-|-------------|----------------|--------|---------|-----------------|
+|-------------|-----------------|--------------|----------|
 | Ruslan Gimazov | #26 | #25, #26 | #20 |
-| Zakhar Zaitcev | #19, #28, #30, #31, #32 | #19, #28 |
+| Zakhar Zaitcev | #19, #28, #30, #31, #32 | #19, #28 | — |
 | Abubakr Safarzoda | #21 | #21, #23 | #20, #21 |
-| Aidar Alpysov | #20, #22, #23, #24, #25, #27, #29 | #25, #26, #20, #25 |
+| Aidar Alpysov | #20, #22, #23, #24, #25, #27, #29 | #25, #26 | #20, #25 |
 | Kirill | — | #29 | #29 |
 
 
