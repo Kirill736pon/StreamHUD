@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -45,15 +46,21 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
+_origins_env = os.getenv("ALLOWED_ORIGINS", "")
+if _origins_env:
+    _allowed_origins = [o.strip() for o in _origins_env.split(",") if o.strip()]
+else:
+    _allowed_origins = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "http://localhost:3000",
         "http://10.93.26.177:5173",
         "http://10.93.26.177",
-    ],
+    ]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -64,6 +71,7 @@ app.include_router(tournaments_router.router)
 app.include_router(matches_router.router)
 app.include_router(score_timer_router.router)
 app.include_router(player_stats_router.router)
+app.include_router(player_stats_router.profile_router)
 app.include_router(overlay_router.router)
 app.include_router(tournament_bracket_router.router)
 

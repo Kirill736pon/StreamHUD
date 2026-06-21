@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
@@ -40,6 +40,14 @@ export type BackendTournament = {
   matches_count: number;
 };
 
+export type MatchStatus = "scheduled" | "live" | "paused" | "finished";
+
+export type BackendTeam = {
+  id: string;
+  name: string;
+  seed: number;
+};
+
 export type TournamentCreatePayload = {
   title: string;
   team_names: string[];
@@ -56,7 +64,7 @@ export type BackendMatch = {
   away_team: string;
   home_score: number;
   away_score: number;
-  status: string;
+  status: MatchStatus | string;
   timer_seconds: number;
   sport: string;
   created_at: string;
@@ -70,11 +78,30 @@ export type BackendMatch = {
   next_match_slot?: string | null;
 };
 
+export type MatchUpdatePayload = Partial<{
+  home_team: string;
+  away_team: string;
+  status: MatchStatus | string;
+  sport: string;
+}>;
+
+export type MatchCreatePayload = {
+  home_team: string;
+  away_team: string;
+  tournament_id?: string;
+  round_name?: string;
+  start_time?: string | null;
+  sport?: string;
+  match_format?: "BO1" | "BO3";
+};
+
 export type BackendPlayerStats = {
   id: string;
   match_id: string;
   player_name: string;
-  team: string;
+  team: "home" | "away" | string;
+  role: string;
+  hero: string;
   goals: number;
   assists: number;
   yellow_cards: number;
@@ -83,14 +110,59 @@ export type BackendPlayerStats = {
   shots_on_target: number;
 };
 
+export type PlayerStatsCreatePayload = {
+  match_id?: string;
+  player_name: string;
+  team: "home" | "away" | string;
+  role?: string;
+  hero?: string;
+  goals?: number;
+  assists?: number;
+  yellow_cards?: number;
+  red_cards?: number;
+  shots?: number;
+  shots_on_target?: number;
+};
+
+export type PlayerStatsUpdatePayload = Partial<
+  Pick<
+    BackendPlayerStats,
+    | "player_name"
+    | "team"
+    | "role"
+    | "hero"
+    | "goals"
+    | "assists"
+    | "yellow_cards"
+    | "red_cards"
+    | "shots"
+    | "shots_on_target"
+  >
+>;
+
+export type HudTheme = "red" | "blue" | "gold";
+export type HudStatsMode = "full" | "combat" | "economy";
+export type HudMode = "full" | "player" | "teams" | "caster" | "pause";
+
+export type OverlayConfig = {
+  show_score: boolean;
+  show_timer: boolean;
+  show_player_stats: boolean;
+  selected_player_ids: string[];
+  home_camera_url: string;
+  away_camera_url: string;
+  theme: HudTheme;
+  selected_player_id: string;
+  selected_stats_mode: HudStatsMode;
+  show_webcams: boolean;
+  hud_mode: HudMode;
+};
+
+export type OverlayConfigPayload = Partial<OverlayConfig>;
+
 export type OverlayData = {
   match: BackendMatch;
-  overlay_config: {
-    show_score: boolean;
-    show_timer: boolean;
-    show_player_stats: boolean;
-    selected_player_ids: string[];
-  };
+  overlay_config: OverlayConfig;
   player_stats: BackendPlayerStats[];
 };
 
@@ -101,12 +173,22 @@ export function loginRequest(username: string, password: string) {
   });
 }
 
+export function logoutRequest() {
+  return request<{ success: boolean }>("/api/auth/logout", {
+    method: "POST",
+  });
+}
+
 export function getTournamentsRequest() {
   return request<BackendTournament[]>("/api/tournaments");
 }
 
 export function getTournamentRequest(tournamentId: string) {
   return request<BackendTournament>(`/api/tournaments/${tournamentId}`);
+}
+
+export function getTournamentTeamsRequest(tournamentId: string) {
+  return request<BackendTeam[]>(`/api/tournaments/${tournamentId}/teams`);
 }
 
 export function createTournamentRequest(payload: TournamentCreatePayload) {
@@ -122,18 +204,35 @@ export function deleteTournamentRequest(tournamentId: string) {
   });
 }
 
-export function logoutRequest() {
-  return request<{ success: boolean }>("/api/auth/logout", {
-    method: "POST",
-  });
-}
-
 export function getMatchesRequest() {
   return request<BackendMatch[]>("/api/matches");
 }
 
+export function getTournamentMatchesRequest(tournamentId: string) {
+  return request<BackendMatch[]>(
+    `/api/matches?tournament_id=${encodeURIComponent(tournamentId)}`
+  );
+}
+
 export function getMatchRequest(matchId: string) {
   return request<BackendMatch>(`/api/matches/${matchId}`);
+}
+
+export function createMatchRequest(payload: MatchCreatePayload) {
+  return request<BackendMatch>("/api/matches", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateMatchRequest(
+  matchId: string,
+  payload: MatchUpdatePayload
+) {
+  return request<BackendMatch>(`/api/matches/${matchId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
 }
 
 export function getGameStateRequest(matchId: string) {
@@ -168,9 +267,62 @@ export function updateTimerRequest(
   });
 }
 
+export function getPlayersRequest(matchId: string) {
+  return request<BackendPlayerStats[]>(`/api/matches/${matchId}/players`);
+}
+
+export function createPlayerStatsRequest(
+  matchId: string,
+  payload: PlayerStatsCreatePayload
+) {
+  return request<BackendPlayerStats>(`/api/matches/${matchId}/players`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updatePlayerStatsRequest(
+  matchId: string,
+  playerId: string,
+  payload: PlayerStatsUpdatePayload
+) {
+  return request<BackendPlayerStats>(
+    `/api/matches/${matchId}/players/${playerId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function deletePlayerStatsRequest(matchId: string, playerId: string) {
+  return request<void>(`/api/matches/${matchId}/players/${playerId}`, {
+    method: "DELETE",
+  });
+}
+
+export function getPlayerStatsByIdRequest(playerId: string) {
+  return request<BackendPlayerStats>(`/api/players/${playerId}`);
+}
+
 export function getOverlayRequest(matchId: string) {
   return request<OverlayData>(`/api/matches/${matchId}/overlay`);
 }
+
+export function getOverlayConfigRequest(matchId: string) {
+  return request<OverlayConfig>(`/api/matches/${matchId}/overlay/config`);
+}
+
+export function updateOverlayConfigRequest(
+  matchId: string,
+  payload: OverlayConfigPayload
+) {
+  return request<OverlayConfig>(`/api/matches/${matchId}/overlay/config`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
 export type BracketTeam = {
   id: string;
   name: string;
@@ -186,7 +338,7 @@ export type BracketMatch = {
   away_team: string;
   home_score: number;
   away_score: number;
-  status: string;
+  status: MatchStatus | string;
   winner_team?: string | null;
   start_time?: string | null;
 };
@@ -209,5 +361,14 @@ export type TournamentBracketData = {
 export function getTournamentBracketRequest(tournamentId: string) {
   return request<TournamentBracketData>(
     `/api/tournaments/${tournamentId}/bracket`
+  );
+}
+
+export function generateDemoBracketRequest(tournamentId: string) {
+  return request<TournamentBracketData>(
+    `/api/tournaments/${tournamentId}/bracket/demo`,
+    {
+      method: "POST",
+    }
   );
 }

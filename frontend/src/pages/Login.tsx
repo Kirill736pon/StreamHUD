@@ -26,23 +26,24 @@ function Login() {
     return <Navigate to="/" replace />;
   }
 
- const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-  event.preventDefault();
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
 
-  setIsSubmitting(true);
-  setErrorMessage("");
+    setIsSubmitting(true);
+    setErrorMessage("");
 
-  const isLoginSuccessful = await login(username.trim(), password);
+    const isLoginSuccessful = await login(username.trim(), password);
 
-  setIsSubmitting(false);
+    setIsSubmitting(false);
 
-  if (!isLoginSuccessful) {
-    setErrorMessage("Неверный логин или пароль");
-    return;
-  }
+    if (!isLoginSuccessful) {
+      setErrorMessage("Неверный логин или пароль");
+      return;
+    }
 
-  navigate(from, { replace: true });
-};
+    navigate(from, { replace: true });
+  };
+
   return (
     <div className="login-page">
       <div className="login-decor login-decor-top" />
@@ -81,8 +82,8 @@ function Login() {
 
         {errorMessage && <p className="login-error">{errorMessage}</p>}
 
-        <button type="submit" className="login-submit">
-          ВОЙТИ
+        <button type="submit" className="login-submit" disabled={isSubmitting}>
+          {isSubmitting ? "ВХОД..." : "ВОЙТИ"}
         </button>
 
         <button type="button" className="login-forgot">

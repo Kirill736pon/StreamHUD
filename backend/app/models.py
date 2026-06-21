@@ -1,6 +1,6 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 
 # --- Auth ---
@@ -15,7 +15,8 @@ class LoginResponse(BaseModel):
     username: Optional[str] = None
     message: Optional[str] = None
 
- # --- Tournament ---
+
+# --- Tournament ---
 
 class TournamentCreate(BaseModel):
     title: str
@@ -36,7 +37,13 @@ class TournamentResponse(BaseModel):
     status: str
     date_range: str
     teams_count: int
-    matches_count: int   
+    matches_count: int
+
+
+class TeamResponse(BaseModel):
+    id: str
+    name: str
+    seed: int
 
 
 # --- Match ---
@@ -53,6 +60,9 @@ class MatchCreate(BaseModel):
     away_team: str
     start_time: Optional[datetime] = None
     sport: str = "football"
+    tournament_id: Optional[str] = None
+    round_name: Optional[str] = None
+    match_format: Optional[str] = None
 
 
 class MatchUpdate(BaseModel):
@@ -98,24 +108,61 @@ class TimerUpdate(BaseModel):
 # --- Player Stats ---
 
 class PlayerStatsCreate(BaseModel):
-    match_id: str
+    match_id: Optional[str] = None
     player_name: str
-    team: str  # "home" or "away"
-    goals: int = 0
-    assists: int = 0
-    yellow_cards: int = 0
-    red_cards: int = 0
-    shots: int = 0
-    shots_on_target: int = 0
+    team: Literal["home", "away"]
+    role: str = "Неизвестно"
+    hero: str = "Неизвестно"
+    goals: int = Field(default=0, ge=0)
+    assists: int = Field(default=0, ge=0)
+    yellow_cards: int = Field(default=0, ge=0)
+    red_cards: int = Field(default=0, ge=0)
+    shots: int = Field(default=0, ge=0)
+    shots_on_target: int = Field(default=0, ge=0)
+
+    @field_validator("player_name")
+    @classmethod
+    def validate_player_name(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("player_name is required")
+        return normalized
+
+    @field_validator("role", "hero")
+    @classmethod
+    def normalize_optional_text(cls, value: str) -> str:
+        return value.strip() or "Неизвестно"
 
 
 class PlayerStatsUpdate(BaseModel):
-    goals: Optional[int] = None
-    assists: Optional[int] = None
-    yellow_cards: Optional[int] = None
-    red_cards: Optional[int] = None
-    shots: Optional[int] = None
-    shots_on_target: Optional[int] = None
+    player_name: Optional[str] = None
+    team: Optional[Literal["home", "away"]] = None
+    role: Optional[str] = None
+    hero: Optional[str] = None
+    goals: Optional[int] = Field(default=None, ge=0)
+    assists: Optional[int] = Field(default=None, ge=0)
+    yellow_cards: Optional[int] = Field(default=None, ge=0)
+    red_cards: Optional[int] = Field(default=None, ge=0)
+    shots: Optional[int] = Field(default=None, ge=0)
+    shots_on_target: Optional[int] = Field(default=None, ge=0)
+
+    @field_validator("player_name")
+    @classmethod
+    def validate_optional_player_name(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return value
+
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("player_name is required")
+        return normalized
+
+    @field_validator("role", "hero")
+    @classmethod
+    def normalize_optional_update_text(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return value
+        return value.strip() or "Неизвестно"
 
 
 class PlayerStatsResponse(BaseModel):
@@ -123,6 +170,8 @@ class PlayerStatsResponse(BaseModel):
     match_id: str
     player_name: str
     team: str
+    role: str
+    hero: str
     goals: int
     assists: int
     yellow_cards: int
@@ -136,14 +185,32 @@ class PlayerStatsResponse(BaseModel):
 class OverlayConfig(BaseModel):
     show_score: bool = True
     show_timer: bool = True
-    show_player_stats: bool = False
-    selected_player_ids: list[str] = []
+    show_player_stats: bool = True
+    selected_player_ids: list[str] = Field(default_factory=list)
+
+    # HUD settings used by OBS overlay.
+    # Stored on backend so OBS and browser share one state.
+    home_camera_url: str = ""
+    away_camera_url: str = ""
+    theme: str = "red"
+    selected_player_id: str = "radiant-1"
+    selected_stats_mode: str = "full"
+    show_webcams: bool = True
+
+    # Broadcast overlay mode:
+    # full - main in-game HUD
+    # player - compact selected player popup
+    # teams - match intro screen
+    # caster - studio/caster screen
+    # pause - waiting/info screen
+    hud_mode: str = "full"
 
 
 class OverlayData(BaseModel):
     match: MatchResponse
     overlay_config: OverlayConfig
     player_stats: list[PlayerStatsResponse]
+
 
 # --- Tournament Bracket ---
 
