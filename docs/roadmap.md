@@ -31,8 +31,8 @@
 
 **Planned Items:**
 - US-09: Match Schedule
-- US-05: Real-time Tournament Updates
-- US-10: Match History
+- US-05: Real-time Tournament Updates (partial)
+- US-10: Match History (partial)
 - US-01: Tournament Tables (completion)
 - US-11: Webcam integration via OBS NDI (partial)
 
@@ -43,6 +43,8 @@
 **Focus:** Webcam integration, Dota 2 API, tournament-specific overlays.
 
 **Planned Items:**
+- US-05: Real-time tournament updates (completion)
+- US-10: Match history with pagination (completion)
 - US-11: Webcam integration via OBS NDI (completion)
 - US-12: Dota 2 API integration for camera switching
 - US-13: Tournament broadcast overlays
