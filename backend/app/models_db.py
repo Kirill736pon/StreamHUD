@@ -192,6 +192,12 @@ class Match(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     start_time: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
+    # Dota 2 specific fields
+    duration: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    radiant_win: Mapped[Optional[bool]] = mapped_column(nullable=True, default=None)
+    dota_match_id: Mapped[Optional[str]] = mapped_column(String(20), nullable=True, unique=True)
+    first_blood_time: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+
     bracket: Mapped[Optional["TournamentBracket"]] = relationship(back_populates="matches")
 
     players: Mapped[list["PlayerStats"]] = relationship(
@@ -216,15 +222,36 @@ class PlayerStats(Base):
     )
 
     player_name: Mapped[str] = mapped_column(String(100), nullable=False)
-    team: Mapped[str] = mapped_column(String(10), nullable=False)
+    team: Mapped[str] = mapped_column(String(10), nullable=False)  # "radiant" or "dire"
     role: Mapped[str] = mapped_column(String(50), default="Неизвестно", nullable=False)
-    hero: Mapped[str] = mapped_column(String(80), default="Неизвестно", nullable=False)
+    hero_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    hero_name: Mapped[str] = mapped_column(String(80), default="Неизвестно", nullable=False)
+    player_slot: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    lane_role: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
-    goals: Mapped[int] = mapped_column(Integer, default=0)
+    # Core Dota 2 stats
+    kills: Mapped[int] = mapped_column(Integer, default=0)
+    deaths: Mapped[int] = mapped_column(Integer, default=0)
     assists: Mapped[int] = mapped_column(Integer, default=0)
-    yellow_cards: Mapped[int] = mapped_column(Integer, default=0)
-    red_cards: Mapped[int] = mapped_column(Integer, default=0)
-    shots: Mapped[int] = mapped_column(Integer, default=0)
-    shots_on_target: Mapped[int] = mapped_column(Integer, default=0)
+    level: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
+
+    # Economy
+    gold_per_min: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
+    xp_per_min: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
+    net_worth: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
+    last_hits: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
+    denies: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
+
+    # Damage & Healing
+    hero_damage: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
+    tower_damage: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
+    hero_healing: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
+
+    # Football stats (kept for backward compat, nullable for Dota 2 matches)
+    goals: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
+    yellow_cards: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
+    red_cards: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
+    shots: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
+    shots_on_target: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
 
     match: Mapped["Match"] = relationship(back_populates="players")

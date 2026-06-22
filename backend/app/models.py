@@ -92,6 +92,12 @@ class MatchResponse(BaseModel):
     next_match_id: Optional[str] = None
     next_match_slot: Optional[str] = None
 
+    # Dota 2 fields
+    duration: Optional[int] = None
+    radiant_win: Optional[bool] = None
+    dota_match_id: Optional[str] = None
+    first_blood_time: Optional[int] = None
+
 
 # --- Score/Timer ---
 
@@ -110,15 +116,37 @@ class TimerUpdate(BaseModel):
 class PlayerStatsCreate(BaseModel):
     match_id: Optional[str] = None
     player_name: str
-    team: Literal["home", "away"]
+    team: Literal["home", "away", "radiant", "dire"]
     role: str = "Неизвестно"
-    hero: str = "Неизвестно"
-    goals: int = Field(default=0, ge=0)
+    hero_id: Optional[int] = None
+    hero_name: str = "Неизвестно"
+    player_slot: Optional[int] = None
+    lane_role: Optional[int] = None
+
+    # Core Dota 2 stats
+    kills: int = Field(default=0, ge=0)
+    deaths: int = Field(default=0, ge=0)
     assists: int = Field(default=0, ge=0)
-    yellow_cards: int = Field(default=0, ge=0)
-    red_cards: int = Field(default=0, ge=0)
-    shots: int = Field(default=0, ge=0)
-    shots_on_target: int = Field(default=0, ge=0)
+    level: Optional[int] = Field(default=None, ge=0)
+
+    # Economy
+    gold_per_min: Optional[int] = Field(default=None, ge=0)
+    xp_per_min: Optional[int] = Field(default=None, ge=0)
+    net_worth: Optional[int] = Field(default=None, ge=0)
+    last_hits: Optional[int] = Field(default=None, ge=0)
+    denies: Optional[int] = Field(default=None, ge=0)
+
+    # Damage & Healing
+    hero_damage: Optional[int] = Field(default=None, ge=0)
+    tower_damage: Optional[int] = Field(default=None, ge=0)
+    hero_healing: Optional[int] = Field(default=None, ge=0)
+
+    # Football stats (kept for backward compat)
+    goals: Optional[int] = Field(default=None, ge=0)
+    yellow_cards: Optional[int] = Field(default=None, ge=0)
+    red_cards: Optional[int] = Field(default=None, ge=0)
+    shots: Optional[int] = Field(default=None, ge=0)
+    shots_on_target: Optional[int] = Field(default=None, ge=0)
 
     @field_validator("player_name")
     @classmethod
@@ -128,7 +156,7 @@ class PlayerStatsCreate(BaseModel):
             raise ValueError("player_name is required")
         return normalized
 
-    @field_validator("role", "hero")
+    @field_validator("role", "hero_name")
     @classmethod
     def normalize_optional_text(cls, value: str) -> str:
         return value.strip() or "Неизвестно"
@@ -136,11 +164,33 @@ class PlayerStatsCreate(BaseModel):
 
 class PlayerStatsUpdate(BaseModel):
     player_name: Optional[str] = None
-    team: Optional[Literal["home", "away"]] = None
+    team: Optional[Literal["home", "away", "radiant", "dire"]] = None
     role: Optional[str] = None
-    hero: Optional[str] = None
-    goals: Optional[int] = Field(default=None, ge=0)
+    hero_id: Optional[int] = None
+    hero_name: Optional[str] = None
+    player_slot: Optional[int] = None
+    lane_role: Optional[int] = None
+
+    # Core Dota 2 stats
+    kills: Optional[int] = Field(default=None, ge=0)
+    deaths: Optional[int] = Field(default=None, ge=0)
     assists: Optional[int] = Field(default=None, ge=0)
+    level: Optional[int] = Field(default=None, ge=0)
+
+    # Economy
+    gold_per_min: Optional[int] = Field(default=None, ge=0)
+    xp_per_min: Optional[int] = Field(default=None, ge=0)
+    net_worth: Optional[int] = Field(default=None, ge=0)
+    last_hits: Optional[int] = Field(default=None, ge=0)
+    denies: Optional[int] = Field(default=None, ge=0)
+
+    # Damage & Healing
+    hero_damage: Optional[int] = Field(default=None, ge=0)
+    tower_damage: Optional[int] = Field(default=None, ge=0)
+    hero_healing: Optional[int] = Field(default=None, ge=0)
+
+    # Football stats (kept for backward compat)
+    goals: Optional[int] = Field(default=None, ge=0)
     yellow_cards: Optional[int] = Field(default=None, ge=0)
     red_cards: Optional[int] = Field(default=None, ge=0)
     shots: Optional[int] = Field(default=None, ge=0)
@@ -157,7 +207,7 @@ class PlayerStatsUpdate(BaseModel):
             raise ValueError("player_name is required")
         return normalized
 
-    @field_validator("role", "hero")
+    @field_validator("role", "hero_name")
     @classmethod
     def normalize_optional_update_text(cls, value: Optional[str]) -> Optional[str]:
         if value is None:
@@ -171,13 +221,27 @@ class PlayerStatsResponse(BaseModel):
     player_name: str
     team: str
     role: str
-    hero: str
-    goals: int
+    hero_id: Optional[int] = None
+    hero_name: str
+    player_slot: Optional[int] = None
+    lane_role: Optional[int] = None
+    kills: int
+    deaths: int
     assists: int
-    yellow_cards: int
-    red_cards: int
-    shots: int
-    shots_on_target: int
+    level: Optional[int] = None
+    gold_per_min: Optional[int] = None
+    xp_per_min: Optional[int] = None
+    net_worth: Optional[int] = None
+    last_hits: Optional[int] = None
+    denies: Optional[int] = None
+    hero_damage: Optional[int] = None
+    tower_damage: Optional[int] = None
+    hero_healing: Optional[int] = None
+    goals: Optional[int] = None
+    yellow_cards: Optional[int] = None
+    red_cards: Optional[int] = None
+    shots: Optional[int] = None
+    shots_on_target: Optional[int] = None
 
 
 # --- Overlay ---

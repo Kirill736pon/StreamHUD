@@ -19,7 +19,9 @@ import {
   type OverlayConfig,
   type PlayerStatsCreatePayload,
   updatePlayerStatsRequest,
+  syncDotaMatchRequest,
 } from "../api/client";
+import { useWebSocket } from "../context/WebSocketContext";
 import "./MatchControl.css";
 
 type PlayerTeam = "home" | "away";
@@ -30,13 +32,13 @@ type PlayerStatsDraft = {
   player_name: string;
   team: PlayerTeam;
   role: string;
-  hero: string;
-  goals: number;
+  hero_name: string;
+  kills: number;
   assists: number;
   yellow_cards: number;
-  red_cards: number;
-  shots: number;
-  shots_on_target: number;
+  deaths: number;
+  net_worth: number;
+  last_hits: number;
   isNew?: boolean;
 };
 
@@ -114,19 +116,19 @@ function formatTimer(totalSeconds: number) {
 }
 
 const DEMO_HOME_PLAYERS = [
-  { player_name: "Apex", role: "Мид", hero: "Invoker", goals: 14, assists: 2, red_cards: 0, shots: 10400, shots_on_target: 126 },
-  { player_name: "Mars", role: "Оффлейн", hero: "Mars", goals: 0, assists: 1, red_cards: 0, shots: 7200, shots_on_target: 82 },
-  { player_name: "Falcon", role: "Поддержка", hero: "Crystal Maiden", goals: 1, assists: 12, red_cards: 3, shots: 5200, shots_on_target: 22 },
-  { player_name: "CoreOne", role: "Керри", hero: "Juggernaut", goals: 7, assists: 4, red_cards: 2, shots: 12800, shots_on_target: 164 },
-  { player_name: "Rubick", role: "Роум", hero: "Rubick", goals: 2, assists: 10, red_cards: 4, shots: 6100, shots_on_target: 38 },
+  { player_name: "Apex", role: "Мид", hero_name: "Invoker", kills: 14, assists: 2, deaths: 0, net_worth: 10400, last_hits: 126 },
+  { player_name: "Mars", role: "Оффлейн", hero_name: "Mars", kills: 0, assists: 1, deaths: 0, net_worth: 7200, last_hits: 82 },
+  { player_name: "Falcon", role: "Поддержка", hero_name: "Crystal Maiden", kills: 1, assists: 12, deaths: 3, net_worth: 5200, last_hits: 22 },
+  { player_name: "CoreOne", role: "Керри", hero_name: "Juggernaut", kills: 7, assists: 4, deaths: 2, net_worth: 12800, last_hits: 164 },
+  { player_name: "Rubick", role: "Роум", hero_name: "Rubick", kills: 2, assists: 10, deaths: 4, net_worth: 6100, last_hits: 38 },
 ];
 
 const DEMO_AWAY_PLAYERS = [
-  { player_name: "Wolf", role: "Оффлейн", hero: "Mars", goals: 3, assists: 9, red_cards: 4, shots: 9100, shots_on_target: 88 },
-  { player_name: "Hex", role: "Роум", hero: "Rubick", goals: 2, assists: 11, red_cards: 5, shots: 6100, shots_on_target: 35 },
-  { player_name: "Blade", role: "Керри", hero: "Phantom Assassin", goals: 6, assists: 3, red_cards: 2, shots: 11900, shots_on_target: 151 },
-  { player_name: "Nova", role: "Мид", hero: "Lina", goals: 5, assists: 8, red_cards: 3, shots: 10800, shots_on_target: 132 },
-  { player_name: "Shade", role: "Поддержка", hero: "Disruptor", goals: 1, assists: 13, red_cards: 6, shots: 4700, shots_on_target: 18 },
+  { player_name: "Wolf", role: "Оффлейн", hero_name: "Mars", kills: 3, assists: 9, deaths: 4, net_worth: 9100, last_hits: 88 },
+  { player_name: "Hex", role: "Роум", hero_name: "Rubick", kills: 2, assists: 11, deaths: 5, net_worth: 6100, last_hits: 35 },
+  { player_name: "Blade", role: "Керри", hero_name: "Phantom Assassin", kills: 6, assists: 3, deaths: 2, net_worth: 11900, last_hits: 151 },
+  { player_name: "Nova", role: "Мид", hero_name: "Lina", kills: 5, assists: 8, deaths: 3, net_worth: 10800, last_hits: 132 },
+  { player_name: "Shade", role: "Поддержка", hero_name: "Disruptor", kills: 1, assists: 13, deaths: 6, net_worth: 4700, last_hits: 18 },
 ];
 
 function getHudSettingsStorageKey(matchId: string) {
@@ -214,13 +216,13 @@ function createPlayerDraft(
     team,
     player_name: player.player_name,
     role: player.role,
-    hero: player.hero,
-    goals: player.goals,
+    hero_name: player.hero_name,
+    kills: player.kills,
     assists: player.assists,
     yellow_cards: 0,
-    red_cards: player.red_cards,
-    shots: player.shots,
-    shots_on_target: player.shots_on_target,
+    deaths: player.deaths,
+    net_worth: player.net_worth,
+    last_hits: player.last_hits,
   };
 }
 
@@ -230,10 +232,18 @@ function normalizePlayerTeam(team: string): PlayerTeam {
 
 function playerToDraft(player: BackendPlayerStats): PlayerStatsDraft {
   return {
-    ...player,
+    id: player.id,
+    match_id: player.match_id,
+    player_name: player.player_name,
     team: normalizePlayerTeam(player.team),
     role: player.role || "Неизвестно",
-    hero: player.hero || "Неизвестно",
+    hero_name: player.hero_name || "Неизвестно",
+    kills: player.kills ?? 0,
+    deaths: player.deaths ?? 0,
+    assists: player.assists ?? 0,
+    yellow_cards: player.yellow_cards ?? 0,
+    net_worth: player.net_worth ?? 0,
+    last_hits: player.last_hits ?? 0,
   };
 }
 
@@ -244,18 +254,18 @@ function createEmptyPlayer(matchId: string, team: PlayerTeam): PlayerStatsDraft 
     player_name: "",
     team,
     role: "",
-    hero: "",
-    goals: 0,
+    hero_name: "",
+    kills: 0,
     assists: 0,
     yellow_cards: 0,
-    red_cards: 0,
-    shots: 0,
-    shots_on_target: 0,
+    deaths: 0,
+    net_worth: 0,
+    last_hits: 0,
     isNew: true,
   };
 }
 
-function getTeamLabel(player: BackendPlayerStats, homeTeam: string, awayTeam: string) {
+function getTeamLabel(player: { team: string }, homeTeam: string, awayTeam: string) {
   if (player.team === "home") return homeTeam;
   if (player.team === "away") return awayTeam;
   return player.team;
@@ -265,6 +275,7 @@ function MatchControl() {
   const { matchId } = useParams();
   const apiMatchId = matchId || "match-1";
   const timerSecondsRef = useRef(0);
+  const { subscribe, unsubscribe, addListener, removeListener } = useWebSocket();
 
   const [homeTeam, setHomeTeam] = useState("Команда 1");
   const [awayTeam, setAwayTeam] = useState("Команда 2");
@@ -276,6 +287,10 @@ function MatchControl() {
   const [roundName, setRoundName] = useState("Матч");
   const [backendMessage, setBackendMessage] = useState("");
   const [isSavingMatchState, setIsSavingMatchState] = useState(false);
+
+  // Dota sync state
+  const [dotaMatchIdInput, setDotaMatchIdInput] = useState("");
+  const [isDotaSyncing, setIsDotaSyncing] = useState(false);
 
   const [homeCameraUrl, setHomeCameraUrl] = useState("");
   const [awayCameraUrl, setAwayCameraUrl] = useState("");
@@ -461,6 +476,62 @@ function MatchControl() {
       isCancelled = true;
     };
   }, [apiMatchId, applyMatchState]);
+
+  // WebSocket: subscribe to match channel for real-time updates from other users
+  useEffect(() => {
+    const channel = `match:${apiMatchId}`;
+    subscribe(channel);
+
+    const handleRemoteScoreUpdate = (msg: { data: unknown }) => {
+      const updatedMatch = msg.data as BackendMatch;
+      applyMatchState(updatedMatch);
+      setBackendMessage("Счёт обновлен (real-time)");
+    };
+
+    const handleRemoteTimerUpdate = (msg: { data: unknown }) => {
+      const updatedMatch = msg.data as BackendMatch;
+      applyMatchState(updatedMatch);
+    };
+
+    const handleRemoteMatchUpdate = (msg: { data: unknown }) => {
+      const updatedMatch = msg.data as BackendMatch;
+      applyMatchState(updatedMatch);
+    };
+
+    const handleRemotePlayerUpdate = async () => {
+      try {
+        const loadedPlayers = await getPlayersRequest(apiMatchId);
+        setPlayers(loadedPlayers.map(playerToDraft));
+      } catch {
+        // ignore
+      }
+    };
+
+    const handleDotaSynced = (msg: { data: unknown }) => {
+      const syncedMatch = msg.data as BackendMatch;
+      applyMatchState(syncedMatch);
+      setBackendMessage("Dota 2 match synced via real-time");
+    };
+
+    addListener("score_updated", handleRemoteScoreUpdate);
+    addListener("timer_updated", handleRemoteTimerUpdate);
+    addListener("match_updated", handleRemoteMatchUpdate);
+    addListener("player_created", handleRemotePlayerUpdate);
+    addListener("player_updated", handleRemotePlayerUpdate);
+    addListener("player_deleted", handleRemotePlayerUpdate);
+    addListener("dota_match_synced", handleDotaSynced);
+
+    return () => {
+      unsubscribe(channel);
+      removeListener("score_updated", handleRemoteScoreUpdate);
+      removeListener("timer_updated", handleRemoteTimerUpdate);
+      removeListener("match_updated", handleRemoteMatchUpdate);
+      removeListener("player_created", handleRemotePlayerUpdate);
+      removeListener("player_updated", handleRemotePlayerUpdate);
+      removeListener("player_deleted", handleRemotePlayerUpdate);
+      removeListener("dota_match_synced", handleDotaSynced);
+    };
+  }, [apiMatchId, applyMatchState, subscribe, unsubscribe, addListener, removeListener]);
 
   useEffect(() => {
     timerSecondsRef.current = timerSeconds;
@@ -724,11 +795,11 @@ function MatchControl() {
   const updatePlayerNumberField = (
     playerId: string,
     field:
-      | "goals"
-      | "red_cards"
+      | "kills"
+      | "deaths"
       | "assists"
-      | "shots"
-      | "shots_on_target",
+      | "net_worth"
+      | "last_hits",
     value: string
   ) => {
     const parsedValue = Number(value);
@@ -826,11 +897,11 @@ function MatchControl() {
       }
 
       const statValues = [
-        player.goals,
-        player.red_cards,
+        player.kills,
+        player.deaths,
         player.assists,
-        player.shots,
-        player.shots_on_target,
+        player.net_worth,
+        player.last_hits,
       ];
 
       if (statValues.some((value) => value < 0)) {
@@ -847,13 +918,13 @@ function MatchControl() {
     player_name: player.player_name.trim(),
     team: player.team,
     role: player.role.trim() || "Неизвестно",
-    hero: player.hero.trim() || "Неизвестно",
-    goals: Math.max(0, player.goals),
+    hero_name: player.hero_name.trim() || "Неизвестно",
+    kills: Math.max(0, player.kills),
     assists: Math.max(0, player.assists),
     yellow_cards: 0,
-    red_cards: Math.max(0, player.red_cards),
-    shots: Math.max(0, player.shots),
-    shots_on_target: Math.max(0, player.shots_on_target),
+    deaths: Math.max(0, player.deaths),
+    net_worth: Math.max(0, player.net_worth),
+    last_hits: Math.max(0, player.last_hits),
   });
 
   const handleSaveStatistics = async () => {
@@ -942,9 +1013,9 @@ function MatchControl() {
         <label>
           <span>Герой</span>
           <input
-            value={player.hero}
+            value={player.hero_name}
             onChange={(event) =>
-              updatePlayerField(player.id, "hero", event.target.value)
+              updatePlayerField(player.id, "hero_name", event.target.value)
             }
             placeholder="Неизвестно"
           />
@@ -957,9 +1028,9 @@ function MatchControl() {
           <input
             type="number"
             min="0"
-            value={player.goals}
+            value={player.kills}
             onChange={(event) =>
-              updatePlayerNumberField(player.id, "goals", event.target.value)
+              updatePlayerNumberField(player.id, "kills", event.target.value)
             }
           />
         </label>
@@ -969,9 +1040,9 @@ function MatchControl() {
           <input
             type="number"
             min="0"
-            value={player.red_cards}
+            value={player.deaths}
             onChange={(event) =>
-              updatePlayerNumberField(player.id, "red_cards", event.target.value)
+              updatePlayerNumberField(player.id, "deaths", event.target.value)
             }
           />
         </label>
@@ -993,9 +1064,9 @@ function MatchControl() {
           <input
             type="number"
             min="0"
-            value={player.shots}
+            value={player.net_worth}
             onChange={(event) =>
-              updatePlayerNumberField(player.id, "shots", event.target.value)
+              updatePlayerNumberField(player.id, "net_worth", event.target.value)
             }
           />
         </label>
@@ -1005,11 +1076,11 @@ function MatchControl() {
           <input
             type="number"
             min="0"
-            value={player.shots_on_target}
+            value={player.last_hits}
             onChange={(event) =>
               updatePlayerNumberField(
                 player.id,
-                "shots_on_target",
+                "last_hits",
                 event.target.value
               )
             }
@@ -1590,6 +1661,68 @@ function MatchControl() {
           <span className={`hud-save-status hud-save-status-${hudSaveState}`}>
             {HUD_SAVE_STATUS_LABELS[hudSaveState]}
           </span>
+        </div>
+      </section>
+
+      <section className="dota-sync-panel">
+        <div className="dota-sync-header">
+          <h2>Dota 2 — Sync from OpenDota</h2>
+          <p>Paste a Dota 2 match ID from OpenDota to auto-pull stats (kills, deaths, assists, GPM, heroes, etc.)</p>
+        </div>
+
+        <div className="dota-sync-form">
+          <label>
+            Dota 2 Match ID
+            <input
+              type="number"
+              value={dotaMatchIdInput}
+              onChange={(event) => setDotaMatchIdInput(event.target.value)}
+              placeholder="e.g. 7890123456"
+              disabled={isDotaSyncing}
+            />
+          </label>
+
+          <button
+            type="button"
+            className="dota-sync-button"
+            onClick={async () => {
+              if (!dotaMatchIdInput.trim()) {
+                setBackendMessage("Введите Dota 2 Match ID");
+                return;
+              }
+
+              setIsDotaSyncing(true);
+              setBackendMessage("");
+
+              try {
+                const syncedMatch = await syncDotaMatchRequest(
+                  Number(dotaMatchIdInput.trim()),
+                  tournamentId || undefined,
+                  homeTeam,
+                  awayTeam
+                );
+                applyMatchState(syncedMatch);
+
+                const loadedPlayers = await getPlayersRequest(apiMatchId);
+                setPlayers(loadedPlayers.map(playerToDraft));
+
+                setBackendMessage(
+                  `Dota 2 match ${dotaMatchIdInput} synced! Standings updated in real-time.`
+                );
+              } catch (error) {
+                setBackendMessage(
+                  error instanceof Error
+                    ? `Dota sync failed: ${error.message}`
+                    : "Не удалось синхронизировать Dota 2 матч"
+                );
+              } finally {
+                setIsDotaSyncing(false);
+              }
+            }}
+            disabled={isDotaSyncing || !dotaMatchIdInput.trim()}
+          >
+            {isDotaSyncing ? "Syncing..." : "Sync Match"}
+          </button>
         </div>
       </section>
 

@@ -76,6 +76,11 @@ export type BackendMatch = {
   bracket_order?: number | null;
   next_match_id?: string | null;
   next_match_slot?: string | null;
+  // Dota 2 fields
+  duration?: number | null;
+  radiant_win?: boolean | null;
+  dota_match_id?: string | null;
+  first_blood_time?: number | null;
 };
 
 export type MatchUpdatePayload = Partial<{
@@ -99,29 +104,57 @@ export type BackendPlayerStats = {
   id: string;
   match_id: string;
   player_name: string;
-  team: "home" | "away" | string;
+  team: "home" | "away" | "radiant" | "dire" | string;
   role: string;
-  hero: string;
-  goals: number;
+  hero_id: number | null;
+  hero_name: string;
+  player_slot: number | null;
+  lane_role: number | null;
+  kills: number;
+  deaths: number;
   assists: number;
-  yellow_cards: number;
-  red_cards: number;
-  shots: number;
-  shots_on_target: number;
+  level: number | null;
+  gold_per_min: number | null;
+  xp_per_min: number | null;
+  net_worth: number | null;
+  last_hits: number | null;
+  denies: number | null;
+  hero_damage: number | null;
+  tower_damage: number | null;
+  hero_healing: number | null;
+  goals: number | null;
+  yellow_cards: number | null;
+  red_cards: number | null;
+  shots: number | null;
+  shots_on_target: number | null;
 };
 
 export type PlayerStatsCreatePayload = {
   match_id?: string;
   player_name: string;
-  team: "home" | "away" | string;
+  team: "home" | "away" | "radiant" | "dire" | string;
   role?: string;
-  hero?: string;
-  goals?: number;
+  hero_id?: number | null;
+  hero_name?: string;
+  player_slot?: number | null;
+  lane_role?: number | null;
+  kills?: number;
+  deaths?: number;
   assists?: number;
-  yellow_cards?: number;
-  red_cards?: number;
-  shots?: number;
-  shots_on_target?: number;
+  level?: number | null;
+  gold_per_min?: number | null;
+  xp_per_min?: number | null;
+  net_worth?: number | null;
+  last_hits?: number | null;
+  denies?: number | null;
+  hero_damage?: number | null;
+  tower_damage?: number | null;
+  hero_healing?: number | null;
+  goals?: number | null;
+  yellow_cards?: number | null;
+  red_cards?: number | null;
+  shots?: number | null;
+  shots_on_target?: number | null;
 };
 
 export type PlayerStatsUpdatePayload = Partial<
@@ -130,9 +163,23 @@ export type PlayerStatsUpdatePayload = Partial<
     | "player_name"
     | "team"
     | "role"
-    | "hero"
-    | "goals"
+    | "hero_id"
+    | "hero_name"
+    | "player_slot"
+    | "lane_role"
+    | "kills"
+    | "deaths"
     | "assists"
+    | "level"
+    | "gold_per_min"
+    | "xp_per_min"
+    | "net_worth"
+    | "last_hits"
+    | "denies"
+    | "hero_damage"
+    | "tower_damage"
+    | "hero_healing"
+    | "goals"
     | "yellow_cards"
     | "red_cards"
     | "shots"
@@ -370,5 +417,40 @@ export function generateDemoBracketRequest(tournamentId: string) {
     {
       method: "POST",
     }
+  );
+}
+
+// --- Dota 2 Integration --- //
+
+export type DotaHeroMap = Record<number, string>;
+
+export function syncDotaMatchRequest(
+  dotaMatchId: number,
+  tournamentId?: string,
+  homeTeamName?: string,
+  awayTeamName?: string
+) {
+  const params = new URLSearchParams({ dota_match_id: String(dotaMatchId) });
+  if (tournamentId) params.set("tournament_id", tournamentId);
+  if (homeTeamName) params.set("home_team_name", homeTeamName);
+  if (awayTeamName) params.set("away_team_name", awayTeamName);
+  return request<BackendMatch>(`/api/dota/sync-match?${params.toString()}`, {
+    method: "POST",
+  });
+}
+
+export function getDotaHeroesRequest() {
+  return request<DotaHeroMap>("/api/dota/heroes");
+}
+
+export function previewDotaMatchRequest(dotaMatchId: number) {
+  return request<Record<string, unknown>>(
+    `/api/dota/match/${dotaMatchId}/preview`
+  );
+}
+
+export function getPlayerRecentMatchesRequest(accountId: number) {
+  return request<Record<string, unknown>[]>(
+    `/api/dota/player/${accountId}/recent-matches`
   );
 }

@@ -18,6 +18,7 @@ import {
   type BackendTournament,
   type TournamentBracketData,
 } from "../api/client";
+import { useWebSocket } from "../context/WebSocketContext";
 import TournamentBracket from "../components/TournamentBracket";
 import "./MatchList.css";
 
@@ -147,6 +148,8 @@ async function loadTournamentMatchData(activeTournamentId: string) {
 function MatchList() {
   const { tournamentId } = useParams();
   const navigate = useNavigate();
+  const { subscribe, unsubscribe, addListener, removeListener, isConnected } =
+    useWebSocket();
 
   const [tournament, setTournament] = useState<BackendTournament | null>(null);
   const [teams, setTeams] = useState<BackendTeam[]>([]);
@@ -155,6 +158,7 @@ function MatchList() {
     useState<TournamentBracketData | null>(null);
   const [isLoading, setIsLoading] = useState(Boolean(tournamentId));
   const [pageError, setPageError] = useState("");
+  const [wsStatus, setWsStatus] = useState("");
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [matchForm, setMatchForm] = useState<MatchFormState>(DEFAULT_MATCH_FORM);
@@ -207,6 +211,68 @@ function MatchList() {
       isCancelled = true;
     };
   }, [applyTournamentMatchData, tournamentId]);
+
+  // WebSocket: subscribe to tournament channel for real-time updates
+  useEffect(() => {
+    if (!tournamentId) {
+      return;
+    }
+
+    const channel = `tournament:${tournamentId}`;
+
+    subscribe(channel);
+
+    setWsStatus(isConnected ? "WS connected" : "WS reconnecting...");
+
+    const handleMatchCreated = (msg: { data: unknown }) => {
+      const newMatch = msg.data as BackendMatch;
+      setMatches((current) => [...current, newMatch]);
+      setBracketData(null);
+    };
+
+    const handleMatchUpdated = (msg: { data: unknown }) => {
+      const updatedMatch = msg.data as BackendMatch;
+      setMatches((current) =>
+        current.map((m) => m.id === updatedMatch.id ? updatedMatch : m)
+      );
+    };
+
+    const handleMatchDeleted = (msg: { data: unknown }) => {
+      const deletedId = (msg.data as { id: string }).id;
+      setMatches((current) => current.filter((m) => m.id !== deletedId));
+    };
+
+    const handleScoreUpdated = (msg: { data: unknown }) => {
+      const updatedMatch = msg.data as BackendMatch;
+      setMatches((current) =>
+        current.map((m) => m.id === updatedMatch.id ? updatedMatch : m)
+      );
+    };
+
+    const handleDotaSynced = (msg: { data: unknown }) => {
+      const syncedMatch = msg.data as BackendMatch;
+      setMatches((current) =>
+        current.map((m) => m.id === syncedMatch.id ? syncedMatch : m)
+      );
+    };
+
+    addListener("match_created", handleMatchCreated);
+    addListener("match_updated", handleMatchUpdated);
+    addListener("match_deleted", handleMatchDeleted);
+    addListener("score_updated", handleScoreUpdated);
+    addListener("timer_updated", handleScoreUpdated);
+    addListener("dota_match_synced", handleDotaSynced);
+
+    return () => {
+      unsubscribe(channel);
+      removeListener("match_created", handleMatchCreated);
+      removeListener("match_updated", handleMatchUpdated);
+      removeListener("match_deleted", handleMatchDeleted);
+      removeListener("score_updated", handleScoreUpdated);
+      removeListener("timer_updated", handleScoreUpdated);
+      removeListener("dota_match_synced", handleDotaSynced);
+    };
+  }, [tournamentId, subscribe, unsubscribe, addListener, removeListener, isConnected]);
 
   const sortedMatches = useMemo(() => {
     return [...matches].sort((firstMatch, secondMatch) => {
@@ -344,6 +410,11 @@ function MatchList() {
               {tournament
                 ? `${tournament.title} / ${teams.length} команд`
                 : "Загрузка турнира..."}
+              {wsStatus && (
+                <span className="ws-status" title="Real-time connection status">
+                  {isConnected ? " ● Live" : " ○ Reconnecting"}
+                </span>
+              )}
             </p>
           </div>
 

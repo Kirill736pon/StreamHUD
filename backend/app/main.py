@@ -9,12 +9,14 @@ from app.database import async_session, init_db
 from app.models_db import User
 from app.routers import (
     auth_router,
+    dota_router,
     matches_router,
     overlay_router,
     player_stats_router,
     score_timer_router,
     tournament_bracket_router,
     tournaments_router,
+    ws_router,
 )
 from app.services.bracket_service import seed_bracket_templates
 
@@ -74,6 +76,8 @@ app.include_router(player_stats_router.router)
 app.include_router(player_stats_router.profile_router)
 app.include_router(overlay_router.router)
 app.include_router(tournament_bracket_router.router)
+app.include_router(dota_router.router)
+app.include_router(ws_router.router)
 
 
 @app.get("/api/health")

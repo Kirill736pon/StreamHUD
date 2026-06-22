@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import ScoreUpdate, TimerUpdate, MatchResponse
 from app.models_db import Match
 from app.database import get_db
+from app.ws_manager import ws_manager
 
 router = APIRouter(prefix="/api/matches/{match_id}/game", tags=["game"])
 
@@ -57,7 +58,16 @@ async def update_score(
 
     await db.commit()
     await db.refresh(match)
-    return _match_to_response(match)
+    response = _match_to_response(match)
+
+    await ws_manager.broadcast_to_channel(
+        f"match:{match_id}", "score_updated", response.model_dump()
+    )
+    await ws_manager.broadcast_to_channel(
+        f"tournament:{match.tournament_id}", "score_updated", response.model_dump()
+    )
+
+    return response
 
 
 @router.patch("/timer", response_model=MatchResponse)
@@ -77,4 +87,13 @@ async def update_timer(
 
     await db.commit()
     await db.refresh(match)
-    return _match_to_response(match)
+    response = _match_to_response(match)
+
+    await ws_manager.broadcast_to_channel(
+        f"match:{match_id}", "timer_updated", response.model_dump()
+    )
+    await ws_manager.broadcast_to_channel(
+        f"tournament:{match.tournament_id}", "timer_updated", response.model_dump()
+    )
+
+    return response
