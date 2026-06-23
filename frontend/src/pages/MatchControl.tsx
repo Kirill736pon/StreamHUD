@@ -494,8 +494,11 @@ function MatchControl() {
 
   // WebSocket: subscribe to match channel for real-time updates from other users
   useEffect(() => {
-    const channel = `match:${apiMatchId}`;
-    subscribe(channel);
+    const matchChannel = `match:${apiMatchId}`;
+    const gsiChannel = "gsi";
+
+    subscribe(matchChannel);
+    subscribe(gsiChannel);
 
     const handleRemoteScoreUpdate = (msg: { data: unknown }) => {
       const updatedMatch = msg.data as BackendMatch;
@@ -537,7 +540,8 @@ function MatchControl() {
     addListener("dota_gsi_update", handleGsiUpdate);
 
     return () => {
-      unsubscribe(channel);
+      unsubscribe(matchChannel);
+      unsubscribe(gsiChannel);
       removeListener("score_updated", handleRemoteScoreUpdate);
       removeListener("timer_updated", handleRemoteTimerUpdate);
       removeListener("match_updated", handleRemoteMatchUpdate);

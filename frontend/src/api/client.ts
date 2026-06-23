@@ -423,6 +423,23 @@ export function generateDemoBracketRequest(tournamentId: string) {
   );
 }
 
+export function assignMatchToBracketRequest(
+  tournamentId: string,
+  matchId: string,
+  slotKey: string
+) {
+  return request<TournamentBracketData>(
+    `/api/tournaments/${tournamentId}/bracket/assign`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        match_id: matchId,
+        slot_key: slotKey,
+      }),
+    }
+  );
+}
+
 // --- Dota 2 GSI (Game State Integration) --- //
 
 export type GsiProvider = {
@@ -443,12 +460,24 @@ export type GsiMap = {
 export type GsiPlayer = {
   name?: string;
   steamid?: string;
+  accountid?: string;
   team?: string;
   gold?: number;
+  kills?: number;
+  deaths?: number;
+  assists?: number;
+  last_hits?: number;
+  denies?: number;
+  net_worth?: number;
+  gpm?: number;
+  xpm?: number;
+  player_slot?: number;
+  slot?: number;
 };
 
 export type GsiHero = {
   name?: string;
+  id?: number;
   level?: number;
   alive?: boolean;
   health?: number;
@@ -462,9 +491,26 @@ export type GsiState = {
   hero?: GsiHero;
 };
 
+export type GsiObservedPlayer = {
+  nickname?: string | null;
+  steamid?: string | null;
+  accountid?: string | null;
+  team?: string | null;
+  player_slot?: number | null;
+  hero_id?: number | null;
+  hero_name?: string | null;
+  kills?: number | null;
+  deaths?: number | null;
+  assists?: number | null;
+  net_worth?: number | null;
+  last_hits?: number | null;
+};
+
 export type GsiStatus = {
   connected: boolean;
   nickname: string | null;
+  observed_player?: GsiObservedPlayer;
+  state?: GsiState;
 };
 
 export function getGsiStateRequest() {

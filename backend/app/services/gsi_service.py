@@ -49,6 +49,25 @@ class GsiService:
 
         return None
 
+    def get_observed_player(self) -> dict[str, Any]:
+        player = self._state.get("player", {})
+        hero = self._state.get("hero", {})
+
+        return {
+            "nickname": self.get_nickname(),
+            "steamid": player.get("steamid"),
+            "accountid": player.get("accountid"),
+            "team": player.get("team"),
+            "player_slot": player.get("player_slot") or player.get("slot"),
+            "hero_id": hero.get("id"),
+            "hero_name": hero.get("name"),
+            "kills": player.get("kills"),
+            "deaths": player.get("deaths"),
+            "assists": player.get("assists"),
+            "net_worth": player.get("net_worth") or player.get("gold"),
+            "last_hits": player.get("last_hits"),
+        }
+
     def is_connected(self) -> bool:
         return (time.time() - self._last_update_ts) < GSI_TIMEOUT_SECONDS
 

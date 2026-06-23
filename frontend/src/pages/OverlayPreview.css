@@ -233,12 +233,19 @@
   font-size: clamp(12px, 0.95vw, 18px);
   font-weight: 950;
   letter-spacing: 0;
-  text-overflow: ellipsis;
   text-transform: uppercase;
-  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 100%, 0 100%);
+  white-space: nowrap;
+  clip-path: none;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+}
+
+.ingame-player-name span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .gsi-status-dot {

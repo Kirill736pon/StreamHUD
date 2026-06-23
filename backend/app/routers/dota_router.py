@@ -37,6 +37,7 @@ async def gsi_webhook(request: Request):
     payload = {
         "nickname": nickname,
         "connected": gsi_service.is_connected(),
+        "observed_player": gsi_service.get_observed_player(),
         "state": state,
     }
 
@@ -57,4 +58,6 @@ async def get_gsi_status():
     return {
         "connected": gsi_service.is_connected(),
         "nickname": gsi_service.get_nickname(),
+        "observed_player": gsi_service.get_observed_player(),
+        "state": gsi_service.get_state(),
     }
