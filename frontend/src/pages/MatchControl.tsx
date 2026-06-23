@@ -1979,7 +1979,7 @@ function MatchControl() {
           </div>
 
           <div className="gsi-debug-players">
-            <span>Allplayers ({gsiDebugPlayers.length})</span>
+            <span>Allplayers diagnostic ({gsiDebugPlayers.length})</span>
             <div>
               {gsiDebugPlayers.slice(0, 10).map((player) => (
                 <code key={`${player.key}-${player.name}-${player.hero_name}`}>
@@ -1987,7 +1987,9 @@ function MatchControl() {
                   {normalizeGsiHeroName(player.hero_name || undefined)}
                 </code>
               ))}
-              {gsiDebugPlayers.length === 0 && <code>No allplayers data</code>}
+              {gsiDebugPlayers.length === 0 && (
+                <code>Dota observer GSI usually sends top-level hero/player only</code>
+              )}
             </div>
           </div>
         </div>

@@ -217,8 +217,12 @@ function normalizeHeroToken(value?: string | number | null) {
 function normalizeGsiTeam(value?: string | null) {
   const token = normalizeToken(value);
 
-  if (token.includes("radiant") || token === "2") return "radiant";
-  if (token.includes("dire") || token === "3") return "dire";
+  if (token.includes("radiant") || token === "home" || token === "2") {
+    return "radiant";
+  }
+  if (token.includes("dire") || token === "away" || token === "3") {
+    return "dire";
+  }
 
   return token;
 }
@@ -310,14 +314,14 @@ function matchesObservedPlayer(
   const gsiTeam = normalizeGsiTeam(gsiPlayer?.team || gsiPlayer?.team_name);
   const gsiSlot = getGsiObservedSlot(state);
 
+  if (playerHero && gsiHeroName && playerHero === gsiHeroName) {
+    return !gsiTeam || !playerTeam || playerTeam === gsiTeam;
+  }
+
   if (gsiSteamId && playerName === gsiSteamId) return true;
   if (gsiAccountId && playerName === gsiAccountId) return true;
   if (gsiName && playerName === gsiName) return true;
   if (gsiSlot !== null && player.player_slot === gsiSlot) return true;
-
-  if (playerHero && gsiHeroName && playerHero === gsiHeroName) {
-    return !gsiTeam || playerTeam === gsiTeam;
-  }
 
   return false;
 }

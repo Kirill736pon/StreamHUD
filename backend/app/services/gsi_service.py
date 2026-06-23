@@ -160,9 +160,9 @@ class GsiService:
     def _normalize_team(self, value: Any) -> str:
         token = self._normalize_token(value)
 
-        if "radiant" in token or token == "2":
+        if "radiant" in token or token == "home" or token == "2":
             return "radiant"
-        if "dire" in token or token == "3":
+        if "dire" in token or token == "away" or token == "3":
             return "dire"
 
         return token
