@@ -462,6 +462,9 @@ export type GsiPlayer = {
   steamid?: string;
   accountid?: string;
   team?: string;
+  team_name?: string;
+  hero_name?: string;
+  hero_id?: number;
   gold?: number;
   kills?: number;
   deaths?: number;
@@ -489,6 +492,7 @@ export type GsiState = {
   map?: GsiMap;
   player?: GsiPlayer;
   hero?: GsiHero;
+  allplayers?: Record<string, GsiPlayer>;
 };
 
 export type GsiObservedPlayer = {

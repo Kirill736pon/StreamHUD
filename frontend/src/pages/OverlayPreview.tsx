@@ -194,10 +194,6 @@ function getStatusLabel(status: string) {
   return "SCHEDULED";
 }
 
-function getGsiNicknameFromState(state?: GsiState | null) {
-  return state?.player?.name || state?.provider?.name || null;
-}
-
 function normalizeGsiHeroName(heroName?: string) {
   if (!heroName) return "Неизвестно";
 
@@ -208,8 +204,47 @@ function normalizeGsiHeroName(heroName?: string) {
     .join(" ");
 }
 
+function getObservedGsiPlayer(state?: GsiState | null) {
+  const players = Object.entries(state?.allplayers ?? {});
+  const currentHeroName = normalizeToken(normalizeGsiHeroName(state?.hero?.name));
+  const currentHeroId = state?.hero?.id;
+  const currentSlot = state?.player?.player_slot ?? state?.player?.slot ?? null;
+  const currentTeam = normalizeToken(state?.player?.team);
+
+  if (players.length === 0) {
+    return state?.player ?? null;
+  }
+
+  const bySlot = players.find(([slotKey, player]) => {
+    const slot = player.player_slot ?? player.slot;
+    return slot === currentSlot || normalizeToken(slotKey) === normalizeToken(currentSlot);
+  });
+
+  if (bySlot) return bySlot[1];
+
+  const byHero = players.find(([, player]) => {
+    const playerHeroName = normalizeToken(normalizeGsiHeroName(player.hero_name));
+    const playerTeam = normalizeToken(player.team || player.team_name);
+    const heroMatches =
+      Boolean(currentHeroName && playerHeroName === currentHeroName) ||
+      Boolean(currentHeroId && player.hero_id === currentHeroId);
+    const teamMatches = !currentTeam || !playerTeam || playerTeam === currentTeam;
+
+    return heroMatches && teamMatches;
+  });
+
+  if (byHero) return byHero[1];
+
+  return state?.player ?? null;
+}
+
+function getGsiNicknameFromState(state?: GsiState | null) {
+  return getObservedGsiPlayer(state)?.name || null;
+}
+
 function getGsiTeamLabel(state?: GsiState | null) {
-  const team = state?.player?.team?.toLowerCase();
+  const observedPlayer = getObservedGsiPlayer(state);
+  const team = (observedPlayer?.team || observedPlayer?.team_name)?.toLowerCase();
 
   if (team === "radiant") return "Radiant";
   if (team === "dire") return "Dire";
@@ -224,14 +259,15 @@ function normalizeToken(value?: string | number | null) {
 }
 
 function getGsiObservedSlot(state?: GsiState | null) {
-  return state?.player?.player_slot ?? state?.player?.slot ?? null;
+  const observedPlayer = getObservedGsiPlayer(state);
+  return observedPlayer?.player_slot ?? observedPlayer?.slot ?? null;
 }
 
 function matchesObservedPlayer(
   player: BackendPlayerStats,
   state?: GsiState | null
 ) {
-  const gsiPlayer = state?.player;
+  const gsiPlayer = getObservedGsiPlayer(state);
   const gsiHero = state?.hero;
 
   if (!gsiPlayer && !gsiHero) {
@@ -245,7 +281,7 @@ function matchesObservedPlayer(
   const playerHero = normalizeToken(player.hero_name);
   const gsiHeroName = normalizeToken(normalizeGsiHeroName(gsiHero?.name));
   const playerTeam = normalizeToken(player.team);
-  const gsiTeam = normalizeToken(gsiPlayer?.team);
+  const gsiTeam = normalizeToken(gsiPlayer?.team || gsiPlayer?.team_name);
   const gsiSlot = getGsiObservedSlot(state);
 
   if (gsiSteamId && playerName === gsiSteamId) return true;
@@ -767,6 +803,7 @@ function OverlayPreview() {
 
   const gsiPlayer: HudPlayer | null = useMemo(() => {
     const nickname = gsiNickname || getGsiNicknameFromState(gsiState);
+    const observedPlayer = getObservedGsiPlayer(gsiState);
 
     if (!nickname && !gsiState?.hero) {
       return null;
@@ -778,12 +815,14 @@ function OverlayPreview() {
       realName: nickname || "Observed player",
       team: getGsiTeamLabel(gsiState),
       role: "Observed",
-      hero_name: normalizeGsiHeroName(gsiState?.hero?.name),
-      kills: gsiState?.player?.kills ?? 0,
-      deaths: gsiState?.player?.deaths ?? 0,
-      assists: gsiState?.player?.assists ?? 0,
-      netWorth: gsiState?.player?.net_worth ?? gsiState?.player?.gold ?? 0,
-      lastHits: gsiState?.player?.last_hits ?? 0,
+      hero_name: normalizeGsiHeroName(
+        observedPlayer?.hero_name || gsiState?.hero?.name
+      ),
+      kills: observedPlayer?.kills ?? 0,
+      deaths: observedPlayer?.deaths ?? 0,
+      assists: observedPlayer?.assists ?? 0,
+      netWorth: observedPlayer?.net_worth ?? observedPlayer?.gold ?? 0,
+      lastHits: observedPlayer?.last_hits ?? 0,
       cameraUrl:
         settings.playerCameraUrls[settings.selectedPlayerId] ||
         settings.homeCameraUrl ||
@@ -794,9 +833,9 @@ function OverlayPreview() {
 
   const activePlayer = observedHudPlayer ?? focusedPlayer ?? gsiPlayer;
   const activeNickname =
+    activePlayer?.nickname ||
     gsiNickname ||
     getGsiNicknameFromState(gsiState) ||
-    activePlayer?.nickname ||
     "Player cam";
   const activeCameraUrl =
     observedHudPlayer?.cameraUrl ||
