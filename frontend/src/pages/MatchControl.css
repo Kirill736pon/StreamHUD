@@ -956,6 +956,44 @@
   gap: 10px;
 }
 
+.overlay-screen-list {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid rgba(150, 85, 255, 0.22);
+  border-radius: 10px;
+  background: rgba(150, 85, 255, 0.06);
+}
+
+.overlay-screen-list p {
+  color: rgba(236, 242, 252, 0.56);
+  font-size: 13px;
+}
+
+.overlay-screen-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.overlay-screen-button {
+  min-height: 36px;
+  border: 1px solid rgba(150, 85, 255, 0.34);
+  border-radius: 9px;
+  padding: 0 10px;
+  background: rgba(150, 85, 255, 0.1);
+  color: #d9c8ff;
+  font-size: 12px;
+  font-weight: 900;
+  transition: 0.2s ease;
+}
+
+.overlay-screen-button:hover {
+  background: rgba(150, 85, 255, 0.18);
+  color: #ffffff;
+}
+
 .hud-link-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;

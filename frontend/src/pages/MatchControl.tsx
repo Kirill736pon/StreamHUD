@@ -300,6 +300,12 @@ function MatchControl() {
 
   const overlayPath = `/overlay/${apiMatchId}`;
   const previewPath = `/overlay-preview/${apiMatchId}`;
+  const tournamentBracketOverlayPath = tournamentId
+    ? `/overlay/tournaments/${tournamentId}/bracket`
+    : "";
+  const tournamentScheduleOverlayPath = tournamentId
+    ? `/overlay/tournaments/${tournamentId}/schedule`
+    : "";
   const radiantCameraPath = `/player-camera/${apiMatchId}/radiant`;
   const direCameraPath = `/player-camera/${apiMatchId}/dire`;
 
@@ -309,6 +315,12 @@ function MatchControl() {
 
   const obsUrl = buildFullUrl(overlayPath);
   const previewUrl = buildFullUrl(previewPath);
+  const tournamentBracketOverlayUrl = tournamentBracketOverlayPath
+    ? buildFullUrl(tournamentBracketOverlayPath)
+    : "";
+  const tournamentScheduleOverlayUrl = tournamentScheduleOverlayPath
+    ? buildFullUrl(tournamentScheduleOverlayPath)
+    : "";
   const radiantCameraUrl = buildFullUrl(radiantCameraPath);
   const direCameraUrl = buildFullUrl(direCameraPath);
 
@@ -1373,6 +1385,58 @@ function MatchControl() {
                 <option value="player">Player Popup</option>
               </select>
             </label>
+
+            <div className="overlay-screen-list">
+              <span>Дополнительные overlay screens</span>
+
+              {tournamentId ? (
+                <div className="overlay-screen-actions">
+                  <button
+                    type="button"
+                    className="overlay-screen-button"
+                    onClick={() =>
+                      copyToClipboard(
+                        tournamentBracketOverlayUrl,
+                        "Bracket overlay URL copied"
+                      )
+                    }
+                  >
+                    Copy Bracket
+                  </button>
+
+                  <button
+                    type="button"
+                    className="overlay-screen-button"
+                    onClick={() => openExternalPath(tournamentBracketOverlayPath)}
+                  >
+                    Open Bracket
+                  </button>
+
+                  <button
+                    type="button"
+                    className="overlay-screen-button"
+                    onClick={() =>
+                      copyToClipboard(
+                        tournamentScheduleOverlayUrl,
+                        "Schedule overlay URL copied"
+                      )
+                    }
+                  >
+                    Copy Schedule
+                  </button>
+
+                  <button
+                    type="button"
+                    className="overlay-screen-button"
+                    onClick={() => openExternalPath(tournamentScheduleOverlayPath)}
+                  >
+                    Open Schedule
+                  </button>
+                </div>
+              ) : (
+                <p>Турнирные оверлеи доступны для матчей внутри турнира.</p>
+              )}
+            </div>
 
             <label>
               <span>Игрок для player card</span>
