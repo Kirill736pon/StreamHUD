@@ -1169,9 +1169,13 @@ function MatchControl() {
           : savedPlayers[0]?.id || ""
       );
       setStatsSaveState("saved");
-    } catch {
+    } catch (error) {
       setStatsSaveState("failed");
-      setStatsError("Не удалось сохранить статистику.");
+      setStatsError(
+        error instanceof Error
+          ? `Не удалось сохранить статистику: ${error.message}`
+          : "Не удалось сохранить статистику."
+      );
     }
   };
 

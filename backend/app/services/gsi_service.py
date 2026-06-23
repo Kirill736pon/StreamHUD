@@ -9,6 +9,10 @@ logger = logging.getLogger(__name__)
 GSI_TIMEOUT_SECONDS = 60.0
 
 
+def _coalesce(value: Any, fallback: Any = None) -> Any:
+    return fallback if value is None else value
+
+
 class GsiService:
     """Accumulates incremental Game State Integration updates from Dota 2.
 
@@ -53,13 +57,13 @@ class GsiService:
             "steamid": player.get("steamid"),
             "accountid": player.get("accountid"),
             "team": player.get("team") or player.get("team_name"),
-            "player_slot": player.get("player_slot") or player.get("slot"),
-            "hero_id": player.get("hero_id") or hero.get("id"),
+            "player_slot": _coalesce(player.get("player_slot"), player.get("slot")),
+            "hero_id": _coalesce(player.get("hero_id"), hero.get("id")),
             "hero_name": player.get("hero_name") or hero.get("name"),
             "kills": player.get("kills"),
             "deaths": player.get("deaths"),
             "assists": player.get("assists"),
-            "net_worth": player.get("net_worth") or player.get("gold"),
+            "net_worth": _coalesce(player.get("net_worth"), player.get("gold")),
             "last_hits": player.get("last_hits"),
         }
 
@@ -93,7 +97,7 @@ class GsiService:
         if not isinstance(allplayers, dict) or not allplayers:
             return player
 
-        current_slot = player.get("player_slot") or player.get("slot")
+        current_slot = _coalesce(player.get("player_slot"), player.get("slot"))
         hero = self._state.get("hero", {})
         current_hero_id = hero.get("id")
         current_hero_name = self._normalize_hero_name(hero.get("name"))
@@ -122,7 +126,7 @@ class GsiService:
             if not isinstance(candidate, dict):
                 continue
 
-            candidate_slot = candidate.get("player_slot") or candidate.get("slot")
+            candidate_slot = _coalesce(candidate.get("player_slot"), candidate.get("slot"))
             slot_key_number = self._parse_player_slot_key(slot_key)
             if (
                 current_slot is not None
@@ -237,7 +241,7 @@ class GsiService:
                     "key": slot_key,
                     "name": player.get("name"),
                     "team": player.get("team") or player.get("team_name"),
-                    "slot": player.get("player_slot") or player.get("slot"),
+                    "slot": _coalesce(player.get("player_slot"), player.get("slot")),
                     "hero_id": player.get("hero_id"),
                     "hero_name": player.get("hero_name"),
                 }

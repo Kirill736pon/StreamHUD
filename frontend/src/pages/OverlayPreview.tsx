@@ -790,7 +790,8 @@ function OverlayPreview() {
     // Fallback: periodic refresh at slower rate when WS is not connected
     const fallbackInterval = window.setInterval(handleOverlayUpdate, 5000);
 
-    // Periodic GSI status polling
+    // OBS browser sources can miss WebSocket updates after reload/cache restore,
+    // so keep GSI polling fast enough for observer camera switches.
     const gsiStatusInterval = window.setInterval(() => {
       Promise.all([getGsiStatusRequest(), getGsiStateRequest()])
         .then(([status, state]: [GsiStatus, GsiState]) => {
@@ -804,7 +805,7 @@ function OverlayPreview() {
         .catch(() => {
           setGsiConnected(false);
         });
-    }, 10000);
+    }, 1000);
 
     return () => {
       unsubscribe(matchChannel);
@@ -848,6 +849,9 @@ function OverlayPreview() {
   const gsiPlayer: HudPlayer | null = useMemo(() => {
     const nickname = gsiNickname || getGsiNicknameFromState(gsiState);
     const observedPlayer = getObservedGsiPlayer(gsiState);
+    const observedTeam = normalizeGsiTeam(
+      observedPlayer?.team || observedPlayer?.team_name || gsiState?.player?.team
+    );
 
     if (!nickname && !gsiState?.hero) {
       return null;
@@ -868,14 +872,15 @@ function OverlayPreview() {
       netWorth: observedPlayer?.net_worth ?? observedPlayer?.gold ?? 0,
       lastHits: observedPlayer?.last_hits ?? 0,
       cameraUrl:
-        settings.playerCameraUrls[settings.selectedPlayerId] ||
-        settings.homeCameraUrl ||
-        settings.awayCameraUrl ||
-        undefined,
+        observedTeam === "radiant"
+          ? settings.homeCameraUrl || undefined
+          : observedTeam === "dire"
+            ? settings.awayCameraUrl || undefined
+            : undefined,
     };
   }, [gsiNickname, gsiState, settings]);
 
-  const activePlayer = observedHudPlayer ?? focusedPlayer ?? gsiPlayer;
+  const activePlayer = observedHudPlayer ?? gsiPlayer ?? focusedPlayer;
   const activeNickname =
     activePlayer?.nickname ||
     gsiNickname ||
@@ -883,9 +888,11 @@ function OverlayPreview() {
     "Player cam";
   const activeCameraUrl =
     observedHudPlayer?.cameraUrl ||
-    focusedPlayer?.cameraUrl ||
     gsiPlayer?.cameraUrl ||
-    settings.playerCameraUrls[settings.selectedPlayerId] ||
+    (gsiPlayer
+      ? undefined
+      : focusedPlayer?.cameraUrl ||
+        settings.playerCameraUrls[settings.selectedPlayerId]) ||
     undefined;
 
   const renderFullHud = () => (
