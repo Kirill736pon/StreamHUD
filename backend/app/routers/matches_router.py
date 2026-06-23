@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import MatchCreate, MatchUpdate, MatchResponse
 from app.models_db import Match, Team, Tournament
 from app.database import get_db
+from app.ws_manager import ws_manager
 
 router = APIRouter(prefix="/api/matches", tags=["matches"])
 
@@ -32,6 +33,10 @@ def _match_to_response(m: Match) -> MatchResponse:
         bracket_order=m.bracket_order,
         next_match_id=m.next_match_id,
         next_match_slot=m.next_match_slot,
+        duration=m.duration,
+        radiant_win=m.radiant_win,
+        dota_match_id=m.dota_match_id,
+        first_blood_time=m.first_blood_time,
     )
 
 
@@ -110,7 +115,16 @@ async def create_match(data: MatchCreate, db: AsyncSession = Depends(get_db)):
     db.add(match)
     await db.commit()
     await db.refresh(match)
-    return _match_to_response(match)
+    response = _match_to_response(match)
+
+    await ws_manager.broadcast_to_channel(
+        f"tournament:{match.tournament_id}", "match_created", response.model_dump()
+    )
+    await ws_manager.broadcast_to_channel(
+        f"match:{match.id}", "match_created", response.model_dump()
+    )
+
+    return response
 
 
 @router.get("/{match_id}", response_model=MatchResponse)
@@ -137,7 +151,16 @@ async def update_match(
 
     await db.commit()
     await db.refresh(match)
-    return _match_to_response(match)
+    response = _match_to_response(match)
+
+    await ws_manager.broadcast_to_channel(
+        f"tournament:{match.tournament_id}", "match_updated", response.model_dump()
+    )
+    await ws_manager.broadcast_to_channel(
+        f"match:{match.id}", "match_updated", response.model_dump()
+    )
+
+    return response
 
 
 @router.delete("/{match_id}", status_code=204)
@@ -149,3 +172,10 @@ async def delete_match(match_id: str, db: AsyncSession = Depends(get_db)):
 
     await db.delete(match)
     await db.commit()
+
+    await ws_manager.broadcast_to_channel(
+        f"tournament:{match.tournament_id}", "match_deleted", {"id": match_id}
+    )
+    await ws_manager.broadcast_to_channel(
+        f"match:{match.id}", "match_deleted", {"id": match_id}
+    )

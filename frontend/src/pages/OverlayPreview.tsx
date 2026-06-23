@@ -2,14 +2,17 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
   getOverlayRequest,
+  getGsiStatusRequest,
   type BackendMatch,
   type BackendPlayerStats,
+  type GsiStatus,
   type HudMode,
   type HudStatsMode,
   type HudTheme,
   type OverlayConfig,
   type OverlayData,
 } from "../api/client";
+import { useWebSocket } from "../context/WebSocketContext";
 import "./OverlayPreview.css";
 
 type HudOverlaySettings = {
@@ -29,7 +32,7 @@ type HudPlayer = {
   realName: string;
   team: string;
   role: string;
-  hero: string;
+  hero_name: string;
   kills: number;
   deaths: number;
   assists: number;
@@ -194,12 +197,12 @@ function mapStatsToHudPlayer(
     realName: player.player_name,
     team: teamName,
     role: player.role && player.role !== "Unknown" ? player.role : "Player",
-    hero: player.hero && player.hero !== "Unknown" ? player.hero : "Неизвестно",
-    kills: player.goals,
-    deaths: Math.max(0, player.red_cards),
-    assists: player.assists,
-    netWorth: player.shots,
-    lastHits: player.shots_on_target,
+    hero_name: player.hero_name && player.hero_name !== "Unknown" ? player.hero_name : "Неизвестно",
+    kills: player.kills ?? player.goals ?? 0,
+    deaths: player.deaths ?? Math.max(0, player.red_cards ?? 0),
+    assists: player.assists ?? 0,
+    netWorth: player.net_worth ?? player.shots ?? 0,
+    lastHits: player.last_hits ?? player.shots_on_target ?? 0,
     cameraUrl,
   };
 }
@@ -215,7 +218,7 @@ function createFallbackPlayers(
       realName: "Алексей Морозов",
       team: match.home_team,
       role: "Mid",
-      hero: "Invoker",
+      hero_name: "Invoker",
       kills: 14,
       deaths: 0,
       assists: 2,
@@ -229,7 +232,7 @@ function createFallbackPlayers(
       realName: "Илья Соколов",
       team: match.home_team,
       role: "Offlane",
-      hero: "Mars",
+      hero_name: "Mars",
       kills: 0,
       deaths: 0,
       assists: 1,
@@ -242,7 +245,7 @@ function createFallbackPlayers(
       realName: "Игрок поддержки",
       team: match.home_team,
       role: "Поддержка",
-      hero: "Crystal Maiden",
+      hero_name: "Crystal Maiden",
       kills: 1,
       deaths: 3,
       assists: 12,
@@ -255,7 +258,7 @@ function createFallbackPlayers(
       realName: "Керри-игрок",
       team: match.home_team,
       role: "Керри",
-      hero: "Juggernaut",
+      hero_name: "Juggernaut",
       kills: 7,
       deaths: 2,
       assists: 4,
@@ -268,7 +271,7 @@ function createFallbackPlayers(
       realName: "Роум-игрок",
       team: match.home_team,
       role: "Роум",
-      hero: "Rubick",
+      hero_name: "Rubick",
       kills: 2,
       deaths: 4,
       assists: 10,
@@ -284,7 +287,7 @@ function createFallbackPlayers(
       realName: "Капитан KFU",
       team: match.away_team,
       role: "Оффлейн",
-      hero: "Mars",
+      hero_name: "Mars",
       kills: 3,
       deaths: 4,
       assists: 9,
@@ -298,7 +301,7 @@ function createFallbackPlayers(
       realName: "Роумер",
       team: match.away_team,
       role: "Роум",
-      hero: "Rubick",
+      hero_name: "Rubick",
       kills: 2,
       deaths: 5,
       assists: 11,
@@ -311,7 +314,7 @@ function createFallbackPlayers(
       realName: "Хард-керри",
       team: match.away_team,
       role: "Керри",
-      hero: "Phantom Assassin",
+      hero_name: "Phantom Assassin",
       kills: 6,
       deaths: 2,
       assists: 3,
@@ -324,7 +327,7 @@ function createFallbackPlayers(
       realName: "Мид-игрок",
       team: match.away_team,
       role: "Мид",
-      hero: "Lina",
+      hero_name: "Lina",
       kills: 5,
       deaths: 3,
       assists: 8,
@@ -337,7 +340,7 @@ function createFallbackPlayers(
       realName: "Игрок поддержки",
       team: match.away_team,
       role: "Поддержка",
-      hero: "Disruptor",
+      hero_name: "Disruptor",
       kills: 1,
       deaths: 6,
       assists: 13,
@@ -453,6 +456,7 @@ function CameraFrame({
 function OverlayPreview() {
   const { matchId } = useParams();
   const location = useLocation();
+  const { subscribe, unsubscribe, addListener, removeListener } = useWebSocket();
 
   const apiMatchId = matchId || "match-1";
   const isCleanOverlayRoute = location.pathname.startsWith("/overlay/");
@@ -462,7 +466,10 @@ function OverlayPreview() {
     readHudSettings(apiMatchId)
   );
   const [errorMessage, setErrorMessage] = useState("");
+  const [gsiNickname, setGsiNickname] = useState<string | null>(null);
+  const [gsiConnected, setGsiConnected] = useState(false);
 
+  // Initial load
   useEffect(() => {
     let isCancelled = false;
 
@@ -493,13 +500,124 @@ function OverlayPreview() {
 
     loadOverlay();
 
-    const intervalId = window.setInterval(loadOverlay, 1200);
-
     return () => {
       isCancelled = true;
-      window.clearInterval(intervalId);
     };
   }, [apiMatchId]);
+
+  // WebSocket: subscribe to match channel for real-time overlay updates
+  useEffect(() => {
+    const matchChannel = `match:${apiMatchId}`;
+    const gsiChannel = "gsi";
+
+    subscribe(matchChannel);
+    subscribe(gsiChannel);
+
+    // Initial GSI status check
+    getGsiStatusRequest()
+      .then((status: GsiStatus) => {
+        setGsiConnected(status.connected);
+        if (status.nickname) {
+          setGsiNickname(status.nickname);
+        }
+      })
+      .catch(() => {
+        setGsiConnected(false);
+      });
+
+    const handleOverlayUpdate = async () => {
+      try {
+        const data = await getOverlayRequest(apiMatchId);
+        const localSettings = readHudSettings(apiMatchId);
+        const backendSettings = overlayConfigToSettings(
+          data.overlay_config,
+          localSettings
+        );
+        setOverlayData(data);
+        setSettings(backendSettings);
+        saveHudSettings(apiMatchId, backendSettings);
+        setErrorMessage("");
+      } catch {
+        setErrorMessage("Backend недоступен. Показан демо-HUD с мок-данными.");
+      }
+    };
+
+    const handleOverlayConfigUpdated = (msg: { data: unknown }) => {
+      const newConfig = msg.data as OverlayConfig;
+      setOverlayData((current) => {
+        if (!current) return current;
+        return {
+          ...current,
+          overlay_config: newConfig,
+        };
+      });
+      const localSettings = readHudSettings(apiMatchId);
+      setSettings(overlayConfigToSettings(newConfig, localSettings));
+      saveHudSettings(apiMatchId, overlayConfigToSettings(newConfig, localSettings));
+    };
+
+    const handleMatchUpdate = (msg: { data: unknown }) => {
+      const updatedMatch = msg.data as BackendMatch;
+      setOverlayData((current) => {
+        if (!current) return current;
+        return {
+          ...current,
+          match: updatedMatch,
+        };
+      });
+    };
+
+    const handlePlayerUpdate = () => {
+      handleOverlayUpdate();
+    };
+
+    const handleGsiUpdate = (msg: { data: unknown }) => {
+      const payload = msg.data as { nickname: string | null; connected: boolean };
+      setGsiNickname(payload.nickname);
+      setGsiConnected(payload.connected);
+    };
+
+    addListener("overlay_config_updated", handleOverlayConfigUpdated);
+    addListener("score_updated", handleMatchUpdate);
+    addListener("timer_updated", handleMatchUpdate);
+    addListener("match_updated", handleMatchUpdate);
+    addListener("dota_gsi_update", handleGsiUpdate);
+    addListener("player_created", handlePlayerUpdate);
+    addListener("player_updated", handlePlayerUpdate);
+    addListener("player_deleted", handlePlayerUpdate);
+
+    // Fallback: periodic refresh at slower rate when WS is not connected
+    const fallbackInterval = window.setInterval(handleOverlayUpdate, 5000);
+
+    // Periodic GSI status polling
+    const gsiStatusInterval = window.setInterval(() => {
+      getGsiStatusRequest()
+        .then((status: GsiStatus) => {
+          setGsiConnected(status.connected);
+          if (status.nickname && !gsiNickname) {
+            setGsiNickname(status.nickname);
+          }
+        })
+        .catch(() => {
+          setGsiConnected(false);
+        });
+    }, 10000);
+
+    return () => {
+      unsubscribe(matchChannel);
+      unsubscribe(gsiChannel);
+      removeListener("overlay_config_updated", handleOverlayConfigUpdated);
+      removeListener("score_updated", handleMatchUpdate);
+      removeListener("timer_updated", handleMatchUpdate);
+      removeListener("match_updated", handleMatchUpdate);
+      removeListener("dota_gsi_update", handleGsiUpdate);
+      removeListener("player_created", handlePlayerUpdate);
+      removeListener("player_updated", handlePlayerUpdate);
+      removeListener("player_deleted", handlePlayerUpdate);
+      window.clearInterval(fallbackInterval);
+      window.clearInterval(gsiStatusInterval);
+    };
+  }, [apiMatchId, subscribe, unsubscribe, addListener, removeListener]);
 
   const match = overlayData?.match ?? FALLBACK_MATCH;
 
@@ -514,9 +632,44 @@ function OverlayPreview() {
     direPlayers[0];
 
   const renderFullHud = () => (
-    <section className="ingame-player-panel">
-      <div className="ingame-player-name">
-        {focusedPlayer?.nickname ?? "Player cam"}
+    <>
+      <header className="hud-topline">
+        <div className="hud-team hud-team-radiant">
+          <div className="hud-logo">{getInitials(match.home_team)}</div>
+          <strong>{match.home_team}</strong>
+        </div>
+
+        <div className="hud-score-core">
+          <span>{match.home_score}</span>
+          <div>
+            <strong>{formatTimer(match.timer_seconds)}</strong>
+            <small>{getStatusLabel(match.status)}</small>
+          </div>
+          <span>{match.away_score}</span>
+        </div>
+
+        <div className="hud-team hud-team-dire">
+          <strong>{match.away_team}</strong>
+          <div className="hud-logo">{getInitials(match.away_team)}</div>
+        </div>
+      </header>
+
+      {focusedPlayer && (
+        <section className="ingame-player-panel">
+          <div className="ingame-player-name">
+            {gsiNickname || focusedPlayer.nickname}
+            <span className={`gsi-status-dot ${gsiConnected ? "gsi-connected" : "gsi-disconnected"}`} />
+          </div>
+          <CameraFrame
+            cameraUrl={focusedPlayer.cameraUrl}
+            label={gsiNickname || focusedPlayer.nickname}
+            disabled={!settings.showWebcams}
+          />
+        </section>
+      )}
+
+      <div className="ingame-team-emblem ingame-team-emblem-home">
+        {getInitials(match.home_team)}
       </div>
       <CameraFrame
         cameraUrl={focusedPlayer?.cameraUrl}
@@ -537,7 +690,7 @@ function OverlayPreview() {
           <div className="player-popup-logo">{getInitials(focusedPlayer.team)}</div>
 
           <div className="player-popup-identity">
-            <h1>{focusedPlayer.nickname}</h1>
+            <h1>{gsiNickname || focusedPlayer.nickname}</h1>
             <span>{focusedPlayer.team}</span>
             <small>{focusedPlayer.role}</small>
           </div>

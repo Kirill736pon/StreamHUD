@@ -1,0 +1,24 @@
+=== users ===
+['id', 'username', 'password', 'role']
+
+=== tournaments ===
+['id', 'title', 'sport', 'season', 'stage', 'status', 'date_range']
+
+=== bracket_templates ===
+['id', 'name', 'bracket_type', 'participant_count', 'round_count']
+
+=== teams ===
+['id', 'tournament_id', 'name', 'seed']
+
+=== bracket_template_slots ===
+['id', 'template_id', 'slot_key', 'round_index', 'round_name', 'bracket_order', 'source_home_slot_key', 'source_away_slot_key', 'next_slot_key', 'next_match_slot']
+
+=== tournament_brackets ===
+['id', 'tournament_id', 'template_id', 'status', 'created_at']
+
+=== matches ===
+['id', 'tournament_id', 'bracket_id', 'template_slot_key', 'home_team_id', 'away_team_id', 'winner_team_id', 'home_team', 'away_team', 'home_score', 'away_score', 'status', 'timer_seconds', 'sport', 'round_index', 'round_name', 'bracket_order', 'next_match_id', 'next_match_slot', 'created_at', 'start_time', 'duration', 'radiant_win', 'dota_match_id', 'first_blood_time']
+
+=== player_stats ===
+['id', 'match_id', 'player_name', 'team', 'role', 'hero_id', 'hero_name', 'player_slot', 'lane_role', 'kills', 'deaths', 'assists', 'level', 'gold_per_min', 'xp_per_min', 'net_worth', 'last_hits', 'denies', 'hero_damage', 'tower_damage', 'hero_healing', 'goals', 'yellow_cards', 'red_cards', 'shots', 'shots_on_target']
+

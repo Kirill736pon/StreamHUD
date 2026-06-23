@@ -35,10 +35,284 @@ async def init_db():
                 )
             )
 
-        if "hero" not in columns:
+        # Migrate old "hero" column to "hero_name" + add Dota 2 fields
+        if "hero" in columns and "hero_name" not in columns:
             await conn.execute(
                 text(
                     "ALTER TABLE player_stats "
-                    "ADD COLUMN hero VARCHAR(80) NOT NULL DEFAULT 'Неизвестно'"
+                    "ADD COLUMN hero_name VARCHAR(80) NOT NULL DEFAULT 'Неизвестно'"
+                )
+            )
+            await conn.execute(
+                text("UPDATE player_stats SET hero_name = hero")
+            )
+
+        # Fresh DB may not have hero_name (no old "hero" column to migrate from)
+        if "hero_name" not in columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE player_stats "
+                    "ADD COLUMN hero_name VARCHAR(80) NOT NULL DEFAULT 'Неизвестно'"
+                )
+            )
+
+        if "hero_id" not in columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE player_stats "
+                    "ADD COLUMN hero_id INTEGER"
+                )
+            )
+
+        if "player_slot" not in columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE player_stats "
+                    "ADD COLUMN player_slot INTEGER"
+                )
+            )
+
+        if "lane_role" not in columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE player_stats "
+                    "ADD COLUMN lane_role INTEGER"
+                )
+            )
+
+        if "kills" not in columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE player_stats "
+                    "ADD COLUMN kills INTEGER NOT NULL DEFAULT 0"
+                )
+            )
+
+        if "deaths" not in columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE player_stats "
+                    "ADD COLUMN deaths INTEGER NOT NULL DEFAULT 0"
+                )
+            )
+
+        if "level" not in columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE player_stats "
+                    "ADD COLUMN level INTEGER"
+                )
+            )
+
+        if "gold_per_min" not in columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE player_stats "
+                    "ADD COLUMN gold_per_min INTEGER"
+                )
+            )
+
+        if "xp_per_min" not in columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE player_stats "
+                    "ADD COLUMN xp_per_min INTEGER"
+                )
+            )
+
+        if "net_worth" not in columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE player_stats "
+                    "ADD COLUMN net_worth INTEGER"
+                )
+            )
+
+        if "last_hits" not in columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE player_stats "
+                    "ADD COLUMN last_hits INTEGER"
+                )
+            )
+
+        if "denies" not in columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE player_stats "
+                    "ADD COLUMN denies INTEGER"
+                )
+            )
+
+        if "hero_damage" not in columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE player_stats "
+                    "ADD COLUMN hero_damage INTEGER"
+                )
+            )
+
+        if "tower_damage" not in columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE player_stats "
+                    "ADD COLUMN tower_damage INTEGER"
+                )
+            )
+
+        if "hero_healing" not in columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE player_stats "
+                    "ADD COLUMN hero_healing INTEGER"
+                )
+            )
+
+        # Match table Dota 2 fields
+        result = await conn.execute(text("PRAGMA table_info(matches)"))
+        match_columns = {row[1] for row in result}
+
+        # General match fields added after initial schema
+        if "tournament_id" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN tournament_id VARCHAR(64)"
+                )
+            )
+
+        if "bracket_id" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN bracket_id VARCHAR(64)"
+                )
+            )
+
+        if "template_slot_key" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN template_slot_key VARCHAR(20)"
+                )
+            )
+
+        if "home_team_id" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN home_team_id VARCHAR(64)"
+                )
+            )
+
+        if "away_team_id" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN away_team_id VARCHAR(64)"
+                )
+            )
+
+        if "winner_team_id" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN winner_team_id VARCHAR(64)"
+                )
+            )
+
+        if "round_index" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN round_index INTEGER"
+                )
+            )
+
+        if "round_name" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN round_name VARCHAR(80)"
+                )
+            )
+
+        if "bracket_order" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN bracket_order INTEGER"
+                )
+            )
+
+        if "next_match_id" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN next_match_id VARCHAR(80)"
+                )
+            )
+
+        if "next_match_slot" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN next_match_slot VARCHAR(10)"
+                )
+            )
+
+        if "sport" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN sport VARCHAR(50) NOT NULL DEFAULT 'football'"
+                )
+            )
+
+        if "start_time" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN start_time DATETIME"
+                )
+            )
+
+        if "timer_seconds" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN timer_seconds INTEGER NOT NULL DEFAULT 0"
+                )
+            )
+
+        if "duration" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN duration INTEGER"
+                )
+            )
+
+        if "radiant_win" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN radiant_win BOOLEAN"
+                )
+            )
+
+        if "dota_match_id" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN dota_match_id VARCHAR(20)"
+                )
+            )
+
+        if "first_blood_time" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN first_blood_time INTEGER"
                 )
             )

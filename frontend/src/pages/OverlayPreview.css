@@ -235,8 +235,28 @@
   letter-spacing: 0;
   text-overflow: ellipsis;
   text-transform: uppercase;
-  white-space: nowrap;
-  clip-path: none;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 100%, 0 100%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gsi-status-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.gsi-status-dot.gsi-connected {
+  background: #00f5c8;
+  box-shadow: 0 0 6px rgba(0, 245, 200, 0.8);
+}
+
+.gsi-status-dot.gsi-disconnected {
+  background: #ff4444;
+  box-shadow: 0 0 6px rgba(255, 68, 68, 0.6);
 }
 
 .hud-camera,
