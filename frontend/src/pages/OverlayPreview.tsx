@@ -6,6 +6,7 @@ import {
   getGsiStatusRequest,
   type BackendMatch,
   type BackendPlayerStats,
+  type GsiObservedPlayer,
   type GsiState,
   type GsiStatus,
   type HudMode,
@@ -46,6 +47,7 @@ type HudPlayer = {
 type GsiUpdatePayload = {
   nickname: string | null;
   connected: boolean;
+  observed_player?: GsiObservedPlayer;
   state?: GsiState;
 };
 
@@ -678,10 +680,22 @@ function OverlayPreview() {
 
     const applyGsiUpdate = (payload: GsiUpdatePayload) => {
       const nextState = payload.state ?? null;
-      const nextNickname = payload.nickname || getGsiNicknameFromState(nextState);
+      const nextNickname =
+        payload.nickname ||
+        payload.observed_player?.nickname ||
+        getGsiNicknameFromState(nextState);
 
       setGsiConnected(payload.connected);
       setGsiNickname(nextNickname);
+
+      console.info("[StreamHUD GSI][Overlay] payload received", {
+        connected: payload.connected,
+        nickname: nextNickname,
+        observedPlayer: payload.observed_player,
+        topLevelPlayer: nextState?.player,
+        topLevelHero: nextState?.hero,
+        allplayersCount: Object.keys(nextState?.allplayers ?? {}).length,
+      });
 
       if (nextState) {
         setGsiState(nextState);
@@ -702,6 +716,7 @@ function OverlayPreview() {
         applyGsiUpdate({
           connected: status.connected,
           nickname: status.nickname,
+          observed_player: status.observed_player,
           state,
         });
       })
@@ -778,6 +793,7 @@ function OverlayPreview() {
           applyGsiUpdate({
             connected: status.connected,
             nickname: status.nickname,
+            observed_player: status.observed_player,
             state,
           });
         })

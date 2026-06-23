@@ -5,6 +5,7 @@ import {
   createPlayerStatsRequest,
   deletePlayerStatsRequest,
   getGameStateRequest,
+  getGsiDebugRequest,
   getGsiStateRequest,
   getOverlayConfigRequest,
   getPlayersRequest,
@@ -24,6 +25,7 @@ import {
   type GsiStatus,
   type GsiState,
   type GsiObservedPlayer,
+  type GsiDebugSnapshot,
 } from "../api/client";
 import { useWebSocket } from "../context/WebSocketContext";
 import "./MatchControl.css";
@@ -193,6 +195,18 @@ function getGsiNicknameFromState(state?: GsiState | null) {
 function getGsiObservedSlot(state?: GsiState | null) {
   const observedPlayer = getObservedGsiPlayer(state);
   return observedPlayer?.player_slot ?? observedPlayer?.slot ?? null;
+}
+
+function formatGsiDebugTime(seconds?: number | null) {
+  if (seconds === null || seconds === undefined) {
+    return "no updates";
+  }
+
+  if (seconds < 1) {
+    return "just now";
+  }
+
+  return `${seconds}s ago`;
 }
 
 const DEMO_HOME_PLAYERS = [
@@ -375,6 +389,7 @@ function MatchControl() {
   const [gsiState, setGsiState] = useState<GsiState | null>(null);
   const [gsiObservedPlayer, setGsiObservedPlayer] =
     useState<GsiObservedPlayer | null>(null);
+  const [gsiDebug, setGsiDebug] = useState<GsiDebugSnapshot | null>(null);
 
   const [homeCameraUrl, setHomeCameraUrl] = useState("");
   const [awayCameraUrl, setAwayCameraUrl] = useState("");
@@ -416,6 +431,7 @@ function MatchControl() {
 
   const obsUrl = buildFullUrl(overlayPath);
   const previewUrl = buildFullUrl(previewPath);
+  const gsiDebugUrl = buildFullUrl("/api/dota/gsi/debug");
   const tournamentBracketOverlayUrl = tournamentBracketOverlayPath
     ? buildFullUrl(tournamentBracketOverlayPath)
     : "";
@@ -630,6 +646,15 @@ function MatchControl() {
       if (payload.state) {
         setGsiState(payload.state);
       }
+
+      console.info("[StreamHUD GSI][WS] payload sent to site", {
+        connected: payload.connected,
+        nickname: nextNickname,
+        observedPlayer: payload.observed_player,
+        topLevelPlayer: payload.state?.player,
+        topLevelHero: payload.state?.hero,
+        allplayersCount: Object.keys(payload.state?.allplayers ?? {}).length,
+      });
     };
 
     addListener("score_updated", handleRemoteScoreUpdate);
@@ -659,11 +684,16 @@ function MatchControl() {
 
   // GSI status polling
   useEffect(() => {
-    Promise.all([getGsiStatusRequest(), getGsiStateRequest()])
-      .then(([status, state]: [GsiStatus, GsiState]) => {
+    Promise.all([
+      getGsiStatusRequest(),
+      getGsiStateRequest(),
+      getGsiDebugRequest(),
+    ])
+      .then(([status, state, debug]: [GsiStatus, GsiState, GsiDebugSnapshot]) => {
         setGsiConnected(status.connected);
         setGsiState(status.state ?? state);
         setGsiObservedPlayer(status.observed_player ?? null);
+        setGsiDebug(debug);
         setGsiNickname(
           status.nickname ||
             status.observed_player?.nickname ||
@@ -675,18 +705,25 @@ function MatchControl() {
       });
 
     const intervalId = window.setInterval(() => {
-      Promise.all([getGsiStatusRequest(), getGsiStateRequest()])
-        .then(([status, state]: [GsiStatus, GsiState]) => {
-          const nextState = status.state ?? state;
-          setGsiConnected(status.connected);
-          setGsiState(nextState);
-          setGsiObservedPlayer(status.observed_player ?? null);
-          setGsiNickname(
-            status.nickname ||
-              status.observed_player?.nickname ||
-              getGsiNicknameFromState(nextState)
-          );
-        })
+      Promise.all([
+        getGsiStatusRequest(),
+        getGsiStateRequest(),
+        getGsiDebugRequest(),
+      ])
+        .then(
+          ([status, state, debug]: [GsiStatus, GsiState, GsiDebugSnapshot]) => {
+            const nextState = status.state ?? state;
+            setGsiConnected(status.connected);
+            setGsiState(nextState);
+            setGsiObservedPlayer(status.observed_player ?? null);
+            setGsiDebug(debug);
+            setGsiNickname(
+              status.nickname ||
+                status.observed_player?.nickname ||
+                getGsiNicknameFromState(nextState)
+            );
+          }
+        )
         .catch(() => {
           setGsiConnected(false);
         });
@@ -1293,6 +1330,14 @@ function MatchControl() {
     gsiObservedPlayer?.team || gsiState?.player?.team || "team unknown";
   const observedSlot =
     gsiObservedPlayer?.player_slot ?? getGsiObservedSlot(gsiState);
+  const gsiDebugOutgoing = gsiDebug?.outgoing_payload;
+  const gsiDebugState = gsiDebug?.current_state ?? gsiDebugOutgoing?.state;
+  const gsiDebugObserved =
+    gsiDebugOutgoing?.observed_player ?? gsiObservedPlayer ?? undefined;
+  const gsiDebugTopPlayer = gsiDebugState?.top_level_player;
+  const gsiDebugTopHero = gsiDebugState?.top_level_hero;
+  const gsiDebugPlayers = gsiDebugState?.allplayers ?? [];
+  const gsiDebugLastUpdate = formatGsiDebugTime(gsiDebug?.seconds_since_update);
 
   return (
     <main className="match-control-page">
@@ -1894,6 +1939,57 @@ function MatchControl() {
               Slot: <strong>{observedSlot}</strong>
             </span>
           )}
+        </div>
+
+        <div className="gsi-debug-panel">
+          <div className="gsi-debug-header">
+            <span>GSI debug</span>
+            <a href={gsiDebugUrl} target="_blank" rel="noreferrer">
+              Open JSON
+            </a>
+          </div>
+
+          <div className="gsi-debug-grid">
+            <div>
+              <span>Sent to site</span>
+              <strong>{gsiDebugObserved?.nickname || gsiNickname || "-"}</strong>
+              <small>
+                {normalizeGsiHeroName(gsiDebugObserved?.hero_name || gsiState?.hero?.name)} /{" "}
+                {gsiDebugObserved?.team || "team unknown"} / slot{" "}
+                {gsiDebugObserved?.player_slot ?? observedSlot ?? "-"}
+              </small>
+            </div>
+
+            <div>
+              <span>Dota top-level player</span>
+              <strong>{gsiDebugTopPlayer?.name || "-"}</strong>
+              <small>
+                {gsiDebugTopPlayer?.team || gsiDebugTopPlayer?.team_name || "team unknown"} / slot{" "}
+                {gsiDebugTopPlayer?.player_slot ?? gsiDebugTopPlayer?.slot ?? "-"}
+              </small>
+            </div>
+
+            <div>
+              <span>Dota top-level hero</span>
+              <strong>{normalizeGsiHeroName(gsiDebugTopHero?.name)}</strong>
+              <small>
+                id {gsiDebugTopHero?.id ?? "-"} / last update {gsiDebugLastUpdate}
+              </small>
+            </div>
+          </div>
+
+          <div className="gsi-debug-players">
+            <span>Allplayers ({gsiDebugPlayers.length})</span>
+            <div>
+              {gsiDebugPlayers.slice(0, 10).map((player) => (
+                <code key={`${player.key}-${player.name}-${player.hero_name}`}>
+                  {player.key}: {player.name || "-"} /{" "}
+                  {normalizeGsiHeroName(player.hero_name || undefined)}
+                </code>
+              ))}
+              {gsiDebugPlayers.length === 0 && <code>No allplayers data</code>}
+            </div>
+          </div>
         </div>
       </section>
 

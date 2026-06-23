@@ -20,11 +20,16 @@ class GsiService:
     def __init__(self) -> None:
         self._state: dict[str, Any] = {}
         self._last_update_ts: float = 0.0
+        self._last_incoming_summary: dict[str, Any] = {}
+        self._last_outgoing_summary: dict[str, Any] = {}
+        self._last_logged_signature: str = ""
+        self._last_log_ts: float = 0.0
 
     def merge_update(self, data: dict[str, Any]) -> dict[str, Any]:
         """Merge an incremental GSI payload into the accumulated state."""
         self._deep_merge(self._state, data)
         self._last_update_ts = time.time()
+        self._last_incoming_summary = self._build_state_summary(data)
         logger.debug("GSI state updated, current keys: %s", list(self._state.keys()))
         return self._state
 
@@ -57,6 +62,29 @@ class GsiService:
             "net_worth": player.get("net_worth") or player.get("gold"),
             "last_hits": player.get("last_hits"),
         }
+
+    def get_debug_snapshot(self) -> dict[str, Any]:
+        now = time.time()
+
+        return {
+            "connected": self.is_connected(),
+            "last_update_ts": self._last_update_ts or None,
+            "seconds_since_update": round(now - self._last_update_ts, 2)
+            if self._last_update_ts
+            else None,
+            "incoming_payload": self._last_incoming_summary,
+            "outgoing_payload": self._last_outgoing_summary,
+            "current_state": self._build_state_summary(self._state),
+        }
+
+    def record_outgoing_payload(self, payload: dict[str, Any]) -> None:
+        self._last_outgoing_summary = {
+            "nickname": payload.get("nickname"),
+            "connected": payload.get("connected"),
+            "observed_player": payload.get("observed_player"),
+            "state": self._build_state_summary(payload.get("state", {})),
+        }
+        self._log_outgoing_summary()
 
     def _get_observed_player(self) -> dict[str, Any]:
         player = self._state.get("player", {})
@@ -114,6 +142,10 @@ class GsiService:
     def reset(self) -> None:
         self._state.clear()
         self._last_update_ts = 0.0
+        self._last_incoming_summary = {}
+        self._last_outgoing_summary = {}
+        self._last_logged_signature = ""
+        self._last_log_ts = 0.0
 
     def _deep_merge(self, target: dict, source: dict) -> None:
         for key, value in source.items():
@@ -150,6 +182,105 @@ class GsiService:
             return None
 
         return int(digits)
+
+    def _build_state_summary(self, state: Any) -> dict[str, Any]:
+        if not isinstance(state, dict):
+            return {}
+
+        player = state.get("player", {})
+        hero = state.get("hero", {})
+        game_map = state.get("map", {})
+        provider = state.get("provider", {})
+        allplayers = state.get("allplayers", {})
+
+        return {
+            "keys": list(state.keys()),
+            "provider": self._pick_fields(provider, ["name", "appid", "version"]),
+            "map": self._pick_fields(
+                game_map,
+                [
+                    "name",
+                    "matchid",
+                    "game_state",
+                    "clock_time",
+                    "radiant_score",
+                    "dire_score",
+                ],
+            ),
+            "top_level_player": self._pick_fields(
+                player,
+                ["name", "team", "team_name", "player_slot", "slot", "steamid", "accountid"],
+            ),
+            "top_level_hero": self._pick_fields(hero, ["id", "name", "level"]),
+            "allplayers_count": len(allplayers) if isinstance(allplayers, dict) else 0,
+            "allplayers": self._summarize_allplayers(allplayers),
+        }
+
+    def _pick_fields(self, value: Any, fields: list[str]) -> dict[str, Any]:
+        if not isinstance(value, dict):
+            return {}
+
+        return {field: value.get(field) for field in fields if value.get(field) is not None}
+
+    def _summarize_allplayers(self, value: Any) -> list[dict[str, Any]]:
+        if not isinstance(value, dict):
+            return []
+
+        players: list[dict[str, Any]] = []
+
+        for slot_key, player in value.items():
+            if not isinstance(player, dict):
+                continue
+
+            players.append(
+                {
+                    "key": slot_key,
+                    "name": player.get("name"),
+                    "team": player.get("team") or player.get("team_name"),
+                    "slot": player.get("player_slot") or player.get("slot"),
+                    "hero_id": player.get("hero_id"),
+                    "hero_name": player.get("hero_name"),
+                }
+            )
+
+        return players
+
+    def _log_outgoing_summary(self) -> None:
+        observed = self._last_outgoing_summary.get("observed_player") or {}
+        state = self._last_outgoing_summary.get("state") or {}
+        top_player = state.get("top_level_player") or {}
+        top_hero = state.get("top_level_hero") or {}
+
+        signature = "|".join(
+            [
+                str(observed.get("nickname")),
+                str(observed.get("hero_name")),
+                str(observed.get("team")),
+                str(observed.get("player_slot")),
+                str(top_player.get("name")),
+                str(top_hero.get("name")),
+            ]
+        )
+        now = time.time()
+
+        if signature == self._last_logged_signature and now - self._last_log_ts < 5:
+            return
+
+        self._last_logged_signature = signature
+        self._last_log_ts = now
+
+        logger.info(
+            "GSI outgoing -> site: observed=%s hero=%s team=%s slot=%s | "
+            "top_player=%s top_hero=%s allplayers=%s connected=%s",
+            observed.get("nickname"),
+            observed.get("hero_name"),
+            observed.get("team"),
+            observed.get("player_slot"),
+            top_player.get("name"),
+            top_hero.get("name"),
+            state.get("allplayers_count"),
+            self._last_outgoing_summary.get("connected"),
+        )
 
 
 gsi_service = GsiService()

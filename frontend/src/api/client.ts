@@ -517,10 +517,50 @@ export type GsiStatus = {
   state?: GsiState;
 };
 
+export type GsiDebugPlayerSummary = {
+  key?: string;
+  name?: string;
+  team?: string;
+  slot?: number | null;
+  hero_id?: number | null;
+  hero_name?: string | null;
+};
+
+export type GsiDebugStateSummary = {
+  keys?: string[];
+  provider?: Partial<GsiProvider>;
+  map?: Partial<GsiMap> & {
+    name?: string;
+    matchid?: string;
+  };
+  top_level_player?: Partial<GsiPlayer>;
+  top_level_hero?: Partial<GsiHero>;
+  allplayers_count?: number;
+  allplayers?: GsiDebugPlayerSummary[];
+};
+
+export type GsiDebugSnapshot = {
+  connected: boolean;
+  last_update_ts?: number | null;
+  seconds_since_update?: number | null;
+  incoming_payload?: GsiDebugStateSummary;
+  outgoing_payload?: {
+    nickname?: string | null;
+    connected?: boolean;
+    observed_player?: GsiObservedPlayer;
+    state?: GsiDebugStateSummary;
+  };
+  current_state?: GsiDebugStateSummary;
+};
+
 export function getGsiStateRequest() {
   return request<GsiState>("/api/dota/gsi/state");
 }
 
 export function getGsiStatusRequest() {
   return request<GsiStatus>("/api/dota/gsi/status");
+}
+
+export function getGsiDebugRequest() {
+  return request<GsiDebugSnapshot>("/api/dota/gsi/debug");
 }
