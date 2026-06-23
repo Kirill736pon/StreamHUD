@@ -204,36 +204,60 @@ function normalizeGsiHeroName(heroName?: string) {
     .join(" ");
 }
 
+function normalizeHeroToken(value?: string | number | null) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/^npc_dota_hero_/, "")
+    .replace(/_/g, " ");
+}
+
+function normalizeGsiTeam(value?: string | null) {
+  const token = normalizeToken(value);
+
+  if (token.includes("radiant") || token === "2") return "radiant";
+  if (token.includes("dire") || token === "3") return "dire";
+
+  return token;
+}
+
+function parseGsiPlayerSlotKey(slotKey: string) {
+  const match = slotKey.match(/\d+/);
+  return match ? Number(match[0]) : null;
+}
+
 function getObservedGsiPlayer(state?: GsiState | null) {
   const players = Object.entries(state?.allplayers ?? {});
-  const currentHeroName = normalizeToken(normalizeGsiHeroName(state?.hero?.name));
+  const currentHeroName = normalizeHeroToken(state?.hero?.name);
   const currentHeroId = state?.hero?.id;
   const currentSlot = state?.player?.player_slot ?? state?.player?.slot ?? null;
-  const currentTeam = normalizeToken(state?.player?.team);
 
   if (players.length === 0) {
     return state?.player ?? null;
   }
 
-  const bySlot = players.find(([slotKey, player]) => {
-    const slot = player.player_slot ?? player.slot;
-    return slot === currentSlot || normalizeToken(slotKey) === normalizeToken(currentSlot);
-  });
-
-  if (bySlot) return bySlot[1];
-
   const byHero = players.find(([, player]) => {
-    const playerHeroName = normalizeToken(normalizeGsiHeroName(player.hero_name));
-    const playerTeam = normalizeToken(player.team || player.team_name);
+    const playerHeroName = normalizeHeroToken(player.hero_name);
     const heroMatches =
       Boolean(currentHeroName && playerHeroName === currentHeroName) ||
       Boolean(currentHeroId && player.hero_id === currentHeroId);
-    const teamMatches = !currentTeam || !playerTeam || playerTeam === currentTeam;
 
-    return heroMatches && teamMatches;
+    return heroMatches;
   });
 
   if (byHero) return byHero[1];
+
+  const bySlot = players.find(([slotKey, player]) => {
+    const slot = player.player_slot ?? player.slot;
+    const slotKeyNumber = parseGsiPlayerSlotKey(slotKey);
+    return (
+      slot === currentSlot ||
+      slotKeyNumber === currentSlot ||
+      normalizeToken(slotKey) === normalizeToken(currentSlot)
+    );
+  });
+
+  if (bySlot) return bySlot[1];
 
   return state?.player ?? null;
 }
@@ -244,7 +268,7 @@ function getGsiNicknameFromState(state?: GsiState | null) {
 
 function getGsiTeamLabel(state?: GsiState | null) {
   const observedPlayer = getObservedGsiPlayer(state);
-  const team = (observedPlayer?.team || observedPlayer?.team_name)?.toLowerCase();
+  const team = normalizeGsiTeam(observedPlayer?.team || observedPlayer?.team_name);
 
   if (team === "radiant") return "Radiant";
   if (team === "dire") return "Dire";
@@ -278,10 +302,10 @@ function matchesObservedPlayer(
   const gsiName = normalizeToken(gsiPlayer?.name);
   const gsiSteamId = normalizeToken(gsiPlayer?.steamid);
   const gsiAccountId = normalizeToken(gsiPlayer?.accountid);
-  const playerHero = normalizeToken(player.hero_name);
-  const gsiHeroName = normalizeToken(normalizeGsiHeroName(gsiHero?.name));
-  const playerTeam = normalizeToken(player.team);
-  const gsiTeam = normalizeToken(gsiPlayer?.team || gsiPlayer?.team_name);
+  const playerHero = normalizeHeroToken(player.hero_name);
+  const gsiHeroName = normalizeHeroToken(gsiHero?.name || gsiPlayer?.hero_name);
+  const playerTeam = normalizeGsiTeam(player.team);
+  const gsiTeam = normalizeGsiTeam(gsiPlayer?.team || gsiPlayer?.team_name);
   const gsiSlot = getGsiObservedSlot(state);
 
   if (gsiSteamId && playerName === gsiSteamId) return true;

@@ -121,10 +121,6 @@ function formatTimer(totalSeconds: number) {
   )}`;
 }
 
-function getGsiNicknameFromState(state?: GsiState | null) {
-  return state?.player?.name || state?.provider?.name || null;
-}
-
 function normalizeGsiHeroName(heroName?: string) {
   if (!heroName) return "Неизвестно";
 
@@ -135,8 +131,68 @@ function normalizeGsiHeroName(heroName?: string) {
     .join(" ");
 }
 
+function normalizeToken(value?: string | number | null) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase();
+}
+
+function normalizeHeroToken(value?: string | number | null) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/^npc_dota_hero_/, "")
+    .replace(/_/g, " ");
+}
+
+function parseGsiPlayerSlotKey(slotKey: string) {
+  const match = slotKey.match(/\d+/);
+  return match ? Number(match[0]) : null;
+}
+
+function getObservedGsiPlayer(state?: GsiState | null) {
+  const players = Object.entries(state?.allplayers ?? {});
+  const currentHeroName = normalizeHeroToken(state?.hero?.name);
+  const currentHeroId = state?.hero?.id;
+  const currentSlot = state?.player?.player_slot ?? state?.player?.slot ?? null;
+
+  if (players.length === 0) {
+    return state?.player ?? null;
+  }
+
+  const byHero = players.find(([, player]) => {
+    const playerHeroName = normalizeHeroToken(player.hero_name);
+    const heroMatches =
+      Boolean(currentHeroName && playerHeroName === currentHeroName) ||
+      Boolean(currentHeroId && player.hero_id === currentHeroId);
+
+    return heroMatches;
+  });
+
+  if (byHero) return byHero[1];
+
+  const bySlot = players.find(([slotKey, player]) => {
+    const slot = player.player_slot ?? player.slot;
+    const slotKeyNumber = parseGsiPlayerSlotKey(slotKey);
+    return (
+      slot === currentSlot ||
+      slotKeyNumber === currentSlot ||
+      normalizeToken(slotKey) === normalizeToken(currentSlot)
+    );
+  });
+
+  if (bySlot) return bySlot[1];
+
+  return state?.player ?? null;
+}
+
+function getGsiNicknameFromState(state?: GsiState | null) {
+  return getObservedGsiPlayer(state)?.name || null;
+}
+
 function getGsiObservedSlot(state?: GsiState | null) {
-  return state?.player?.player_slot ?? state?.player?.slot ?? null;
+  const observedPlayer = getObservedGsiPlayer(state);
+  return observedPlayer?.player_slot ?? observedPlayer?.slot ?? null;
 }
 
 const DEMO_HOME_PLAYERS = [
