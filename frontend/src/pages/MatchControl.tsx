@@ -406,6 +406,9 @@ function MatchControl() {
   const tournamentScheduleOverlayPath = tournamentId
     ? `/overlay/tournaments/${tournamentId}/schedule`
     : "";
+  const tournamentStandingsOverlayPath = tournamentId
+    ? `/overlay/tournaments/${tournamentId}/standings`
+    : "";
 
   const buildFullUrl = useCallback((path: string) => {
     return `${window.location.origin}${path}`;
@@ -418,6 +421,9 @@ function MatchControl() {
     : "";
   const tournamentScheduleOverlayUrl = tournamentScheduleOverlayPath
     ? buildFullUrl(tournamentScheduleOverlayPath)
+    : "";
+  const tournamentStandingsOverlayUrl = tournamentStandingsOverlayPath
+    ? buildFullUrl(tournamentStandingsOverlayPath)
     : "";
 
   const winnerPrediction = useMemo(() => {
@@ -1661,6 +1667,27 @@ function MatchControl() {
                     onClick={() => openExternalPath(tournamentScheduleOverlayPath)}
                   >
                     Open Schedule
+                  </button>
+
+                  <button
+                    type="button"
+                    className="overlay-screen-button"
+                    onClick={() =>
+                      copyToClipboard(
+                        tournamentStandingsOverlayUrl,
+                        "Standings overlay URL copied"
+                      )
+                    }
+                  >
+                    Copy Standings
+                  </button>
+
+                  <button
+                    type="button"
+                    className="overlay-screen-button"
+                    onClick={() => openExternalPath(tournamentStandingsOverlayPath)}
+                  >
+                    Open Standings
                   </button>
                 </div>
               ) : (

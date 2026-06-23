@@ -20,6 +20,7 @@ type WsEventType =
   | "match_created"
   | "match_updated"
   | "match_deleted"
+  | "bracket_updated"
   | "score_updated"
   | "timer_updated"
   | "player_created"
