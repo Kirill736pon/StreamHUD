@@ -72,6 +72,11 @@ class MatchUpdate(BaseModel):
     sport: Optional[str] = None
 
 
+class BracketAssignMatch(BaseModel):
+    match_id: str
+    slot_key: str
+
+
 class MatchResponse(BaseModel):
     id: str
     home_team: str
@@ -86,6 +91,7 @@ class MatchResponse(BaseModel):
 
     tournament_id: Optional[str] = None
     bracket_id: Optional[str] = None
+    template_slot_key: Optional[str] = None
     round_index: Optional[int] = None
     round_name: Optional[str] = None
     bracket_order: Optional[int] = None
@@ -256,6 +262,7 @@ class OverlayConfig(BaseModel):
     # Stored on backend so OBS and browser share one state.
     home_camera_url: str = ""
     away_camera_url: str = ""
+    player_camera_urls: dict[str, str] = Field(default_factory=dict)
     theme: str = "red"
     selected_player_id: str = "radiant-1"
     selected_stats_mode: str = "full"
@@ -286,6 +293,7 @@ class BracketTeamResponse(BaseModel):
 
 class BracketMatchResponse(BaseModel):
     id: str
+    template_slot_key: Optional[str] = None
     round_index: int
     round_name: str
     bracket_order: int

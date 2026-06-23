@@ -27,6 +27,7 @@ def _match_to_response(m: Match) -> MatchResponse:
         start_time=m.start_time,
         tournament_id=m.tournament_id,
         bracket_id=m.bracket_id,
+        template_slot_key=m.template_slot_key,
         round_index=m.round_index,
         round_name=m.round_name,
         bracket_order=m.bracket_order,

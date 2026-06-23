@@ -74,6 +74,7 @@ DEFAULT_OVERLAY_CONFIG = {
     "selected_player_ids": [],
     "home_camera_url": "",
     "away_camera_url": "",
+    "player_camera_urls": {},
     "theme": "red",
     "selected_player_id": "radiant-1",
     "selected_stats_mode": "full",
