@@ -555,3 +555,14 @@
 .match-actions .match-action {
   min-width: 104px;
 }
+
+.match-form-help {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(0, 220, 255, 0.08);
+  color: rgba(220, 231, 247, 0.76);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+}

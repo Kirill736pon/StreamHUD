@@ -43,6 +43,7 @@ type PlayerStatsDraft = {
 type HudOverlaySettings = {
   homeCameraUrl: string;
   awayCameraUrl: string;
+  playerCameraUrls: Record<string, string>;
   theme: HudTheme;
   selectedPlayerId: string;
   selectedStatsMode: HudStatsMode;
@@ -55,6 +56,7 @@ type HudSaveState = "saved" | "unsaved" | "saving" | "failed";
 const DEFAULT_HUD_SETTINGS: HudOverlaySettings = {
   homeCameraUrl: "",
   awayCameraUrl: "",
+  playerCameraUrls: {},
   theme: "red",
   selectedPlayerId: "",
   selectedStatsMode: "full",
@@ -137,6 +139,7 @@ function overlayConfigToSettings(config: OverlayConfig): HudOverlaySettings {
   return {
     homeCameraUrl: config.home_camera_url,
     awayCameraUrl: config.away_camera_url,
+    playerCameraUrls: config.player_camera_urls ?? {},
     theme: config.theme,
     selectedPlayerId: config.selected_player_id,
     selectedStatsMode: config.selected_stats_mode,
@@ -153,6 +156,7 @@ function settingsToOverlayConfig(settings: HudOverlaySettings): OverlayConfig {
     selected_player_ids: [],
     home_camera_url: settings.homeCameraUrl,
     away_camera_url: settings.awayCameraUrl,
+    player_camera_urls: settings.playerCameraUrls,
     theme: settings.theme,
     selected_player_id: settings.selectedPlayerId,
     selected_stats_mode: settings.selectedStatsMode,
@@ -279,6 +283,7 @@ function MatchControl() {
 
   const [homeCameraUrl, setHomeCameraUrl] = useState("");
   const [awayCameraUrl, setAwayCameraUrl] = useState("");
+  const [playerCameraUrls, setPlayerCameraUrls] = useState<Record<string, string>>({});
   const [hudTheme, setHudTheme] = useState<HudTheme>("red");
   const [selectedPlayerId, setSelectedPlayerId] = useState("");
   const [selectedStatsMode, setSelectedStatsMode] = useState<HudStatsMode>("full");
@@ -300,8 +305,12 @@ function MatchControl() {
 
   const overlayPath = `/overlay/${apiMatchId}`;
   const previewPath = `/overlay-preview/${apiMatchId}`;
-  const radiantCameraPath = `/player-camera/${apiMatchId}/radiant`;
-  const direCameraPath = `/player-camera/${apiMatchId}/dire`;
+  const tournamentBracketOverlayPath = tournamentId
+    ? `/overlay/tournaments/${tournamentId}/bracket`
+    : "";
+  const tournamentScheduleOverlayPath = tournamentId
+    ? `/overlay/tournaments/${tournamentId}/schedule`
+    : "";
 
   const buildFullUrl = useCallback((path: string) => {
     return `${window.location.origin}${path}`;
@@ -309,8 +318,12 @@ function MatchControl() {
 
   const obsUrl = buildFullUrl(overlayPath);
   const previewUrl = buildFullUrl(previewPath);
-  const radiantCameraUrl = buildFullUrl(radiantCameraPath);
-  const direCameraUrl = buildFullUrl(direCameraPath);
+  const tournamentBracketOverlayUrl = tournamentBracketOverlayPath
+    ? buildFullUrl(tournamentBracketOverlayPath)
+    : "";
+  const tournamentScheduleOverlayUrl = tournamentScheduleOverlayPath
+    ? buildFullUrl(tournamentScheduleOverlayPath)
+    : "";
 
   const winnerPrediction = useMemo(() => {
     if (scoreA === scoreB) {
@@ -364,6 +377,7 @@ function MatchControl() {
 
       setHomeCameraUrl(localSettings.homeCameraUrl);
       setAwayCameraUrl(localSettings.awayCameraUrl);
+      setPlayerCameraUrls(localSettings.playerCameraUrls ?? {});
       setHudTheme(localSettings.theme);
       setSelectedPlayerId(localSettings.selectedPlayerId);
       setSelectedStatsMode(localSettings.selectedStatsMode);
@@ -380,6 +394,7 @@ function MatchControl() {
 
         setHomeCameraUrl(backendSettings.homeCameraUrl);
         setAwayCameraUrl(backendSettings.awayCameraUrl);
+        setPlayerCameraUrls(backendSettings.playerCameraUrls ?? {});
         setHudTheme(backendSettings.theme);
         setSelectedPlayerId(backendSettings.selectedPlayerId);
         setSelectedStatsMode(backendSettings.selectedStatsMode);
@@ -660,6 +675,7 @@ function MatchControl() {
     const nextSettings: HudOverlaySettings = {
       homeCameraUrl,
       awayCameraUrl,
+      playerCameraUrls,
       theme: hudTheme,
       selectedPlayerId: safeSelectedPlayerId,
       selectedStatsMode,
@@ -698,6 +714,7 @@ function MatchControl() {
 
     setHomeCameraUrl(nextSettings.homeCameraUrl);
     setAwayCameraUrl(nextSettings.awayCameraUrl);
+    setPlayerCameraUrls(nextSettings.playerCameraUrls);
     setHudTheme(nextSettings.theme);
     setSelectedPlayerId(nextSettings.selectedPlayerId);
     setSelectedStatsMode(nextSettings.selectedStatsMode);
@@ -737,6 +754,14 @@ function MatchControl() {
       : 0;
 
     updatePlayerField(playerId, field, safeValue);
+  };
+
+  const updatePlayerCameraUrl = (playerId: string, cameraUrl: string) => {
+    setPlayerCameraUrls((currentUrls) => ({
+      ...currentUrls,
+      [playerId]: cameraUrl,
+    }));
+    markHudUnsaved();
   };
 
   const handleAddPlayer = (team: PlayerTeam = "home") => {
@@ -1374,6 +1399,58 @@ function MatchControl() {
               </select>
             </label>
 
+            <div className="overlay-screen-list">
+              <span>Дополнительные overlay screens</span>
+
+              {tournamentId ? (
+                <div className="overlay-screen-actions">
+                  <button
+                    type="button"
+                    className="overlay-screen-button"
+                    onClick={() =>
+                      copyToClipboard(
+                        tournamentBracketOverlayUrl,
+                        "Bracket overlay URL copied"
+                      )
+                    }
+                  >
+                    Copy Bracket
+                  </button>
+
+                  <button
+                    type="button"
+                    className="overlay-screen-button"
+                    onClick={() => openExternalPath(tournamentBracketOverlayPath)}
+                  >
+                    Open Bracket
+                  </button>
+
+                  <button
+                    type="button"
+                    className="overlay-screen-button"
+                    onClick={() =>
+                      copyToClipboard(
+                        tournamentScheduleOverlayUrl,
+                        "Schedule overlay URL copied"
+                      )
+                    }
+                  >
+                    Copy Schedule
+                  </button>
+
+                  <button
+                    type="button"
+                    className="overlay-screen-button"
+                    onClick={() => openExternalPath(tournamentScheduleOverlayPath)}
+                  >
+                    Open Schedule
+                  </button>
+                </div>
+              ) : (
+                <p>Турнирные оверлеи доступны для матчей внутри турнира.</p>
+              )}
+            </div>
+
             <label>
               <span>Игрок для player card</span>
               <select
@@ -1441,83 +1518,40 @@ function MatchControl() {
             <span>Показывать webcam blocks в HUD</span>
           </label>
 
-          <div className="hud-settings-grid hud-settings-grid-two">
-            <label>
-              <span>URL камеры Radiant</span>
-              <input
-                value={homeCameraUrl}
-                onChange={(event) => {
-                  setHomeCameraUrl(event.target.value);
-                  markHudUnsaved();
-                }}
-                placeholder="https://... или /mock-player-1.mp4"
-              />
-            </label>
-
-            <label>
-              <span>URL камеры Dire</span>
-              <input
-                value={awayCameraUrl}
-                onChange={(event) => {
-                  setAwayCameraUrl(event.target.value);
-                  markHudUnsaved();
-                }}
-                placeholder="https://... или /mock-player-2.mp4"
-              />
-            </label>
-          </div>
-
           <div className="hud-compact-card">
             <div className="hud-subsection-header">
               <div>
-                <h4>Player camera links</h4>
-                <p>Отправьте эти ссылки игрокам, чтобы они подключили вебку к HUD.</p>
+                <h4>DuoNinja camera receiver</h4>
+                <p>
+                  Вставьте URL вебки напротив игрока. HUD покажет видео выбранного
+                  игрока без отдельной страницы подключения.
+                </p>
               </div>
             </div>
 
-            <div className="hud-link-list">
-              <div className="hud-link-row">
-                <label>
-                  <span>Radiant camera</span>
-                  <input value={radiantCameraUrl} readOnly />
-                </label>
-                <button
-                  type="button"
-                  className="hud-secondary-button"
-                  onClick={() => copyToClipboard(radiantCameraUrl, "Radiant camera URL copied")}
-                >
-                  Copy
-                </button>
-                <button
-                  type="button"
-                  className="hud-secondary-button"
-                  onClick={() => openExternalPath(radiantCameraPath)}
-                >
-                  Open
-                </button>
+            {players.length === 0 ? (
+              <p className="hud-camera-empty">
+                Добавьте игроков выше, чтобы назначить URL вебки каждому игроку.
+              </p>
+            ) : (
+              <div className="hud-camera-receiver-list">
+                {players.map((player) => (
+                  <label key={player.id} className="hud-camera-receiver-row">
+                    <span>
+                      {getTeamLabel(player, homeTeam, awayTeam)} /{" "}
+                      {player.player_name || "Новый игрок"}
+                    </span>
+                    <input
+                      value={playerCameraUrls[player.id] ?? ""}
+                      onChange={(event) =>
+                        updatePlayerCameraUrl(player.id, event.target.value)
+                      }
+                      placeholder="DuoNinja video URL"
+                    />
+                  </label>
+                ))}
               </div>
-
-              <div className="hud-link-row">
-                <label>
-                  <span>Dire camera</span>
-                  <input value={direCameraUrl} readOnly />
-                </label>
-                <button
-                  type="button"
-                  className="hud-secondary-button"
-                  onClick={() => copyToClipboard(direCameraUrl, "Dire camera URL copied")}
-                >
-                  Copy
-                </button>
-                <button
-                  type="button"
-                  className="hud-secondary-button"
-                  onClick={() => openExternalPath(direCameraPath)}
-                >
-                  Open
-                </button>
-              </div>
-            </div>
+            )}
           </div>
         </div>
 
