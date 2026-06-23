@@ -13,6 +13,7 @@ import {
   getTournamentMatchesRequest,
   getTournamentRequest,
   getTournamentTeamsRequest,
+  updateMatchRequest,
   type BackendMatch,
   type BackendTeam,
   type BackendTournament,
@@ -27,6 +28,14 @@ type MatchFormState = {
   roundName: string;
   startTime: string;
   matchFormat: "BO1" | "BO3";
+};
+
+type BracketSlotContext = {
+  matchId: string;
+  label: string;
+  roundName: string;
+  roundIndex: number;
+  bracketOrder: number;
 };
 
 const DEFAULT_MATCH_FORM: MatchFormState = {
@@ -82,6 +91,18 @@ function getBracketOrder(match: BackendMatch) {
   return match.bracket_order ?? 1;
 }
 
+function isPlaceholderTeam(teamName?: string | null) {
+  if (!teamName) return true;
+
+  const normalizedTeamName = teamName.trim().toLowerCase();
+
+  return normalizedTeamName === "tbd" || normalizedTeamName.startsWith("winner ");
+}
+
+function isPlaceholderMatch(match: BackendMatch) {
+  return isPlaceholderTeam(match.home_team) || isPlaceholderTeam(match.away_team);
+}
+
 function MatchCard({ match }: { match: BackendMatch }) {
   return (
     <article className="match-card match-card-cyan">
@@ -120,21 +141,13 @@ function MatchCard({ match }: { match: BackendMatch }) {
 }
 
 async function loadTournamentMatchData(activeTournamentId: string) {
-  const [loadedTournament, loadedTeams, loadedMatches] = await Promise.all([
-    getTournamentRequest(activeTournamentId),
-    getTournamentTeamsRequest(activeTournamentId),
-    getTournamentMatchesRequest(activeTournamentId),
-  ]);
-
-  let loadedBracket: TournamentBracketData | null = null;
-
-  if (loadedMatches.some((match) => match.bracket_id)) {
-    try {
-      loadedBracket = await getTournamentBracketRequest(activeTournamentId);
-    } catch {
-      loadedBracket = null;
-    }
-  }
+  const [loadedTournament, loadedTeams, loadedMatches, loadedBracket] =
+    await Promise.all([
+      getTournamentRequest(activeTournamentId),
+      getTournamentTeamsRequest(activeTournamentId),
+      getTournamentMatchesRequest(activeTournamentId),
+      getTournamentBracketRequest(activeTournamentId),
+    ]);
 
   return {
     loadedTournament,
@@ -157,6 +170,7 @@ function MatchList() {
   const [pageError, setPageError] = useState("");
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [slotContext, setSlotContext] = useState<BracketSlotContext | null>(null);
   const [matchForm, setMatchForm] = useState<MatchFormState>(DEFAULT_MATCH_FORM);
   const [matchFormError, setMatchFormError] = useState("");
   const [isCreatingMatch, setIsCreatingMatch] = useState(false);
@@ -173,6 +187,15 @@ function MatchList() {
     },
     []
   );
+
+  const reloadPageData = useCallback(async () => {
+    if (!tournamentId) {
+      return;
+    }
+
+    const data = await loadTournamentMatchData(tournamentId);
+    applyTournamentMatchData(data);
+  }, [applyTournamentMatchData, tournamentId]);
 
   useEffect(() => {
     if (!tournamentId) {
@@ -209,15 +232,17 @@ function MatchList() {
   }, [applyTournamentMatchData, tournamentId]);
 
   const sortedMatches = useMemo(() => {
-    return [...matches].sort((firstMatch, secondMatch) => {
-      const roundDiff = getRoundIndex(firstMatch) - getRoundIndex(secondMatch);
+    return [...matches]
+      .filter((match) => !isPlaceholderMatch(match))
+      .sort((firstMatch, secondMatch) => {
+        const roundDiff = getRoundIndex(firstMatch) - getRoundIndex(secondMatch);
 
-      if (roundDiff !== 0) {
-        return roundDiff;
-      }
+        if (roundDiff !== 0) {
+          return roundDiff;
+        }
 
-      return getBracketOrder(firstMatch) - getBracketOrder(secondMatch);
-    });
+        return getBracketOrder(firstMatch) - getBracketOrder(secondMatch);
+      });
   }, [matches]);
 
   const firstRoundMatches = sortedMatches.filter(
@@ -227,11 +252,13 @@ function MatchList() {
     (match) => getRoundIndex(match) > 1
   );
 
-  const handleOpenCreateModal = () => {
+  const handleOpenCreateModal = (slot?: BracketSlotContext) => {
+    setSlotContext(slot ?? null);
     setMatchForm({
       ...DEFAULT_MATCH_FORM,
       homeTeam: teams[0]?.name ?? "",
       awayTeam: teams[1]?.name ?? "",
+      roundName: slot?.roundName ?? "",
     });
     setMatchFormError("");
     setIsCreateModalOpen(true);
@@ -239,6 +266,7 @@ function MatchList() {
 
   const handleCloseCreateModal = () => {
     setIsCreateModalOpen(false);
+    setSlotContext(null);
     setMatchForm(DEFAULT_MATCH_FORM);
     setMatchFormError("");
   };
@@ -271,30 +299,30 @@ function MatchList() {
       setIsCreatingMatch(true);
       setMatchFormError("");
 
-      const createdMatch = await createMatchRequest({
-        tournament_id: tournamentId,
-        home_team: homeTeam,
-        away_team: awayTeam,
-        round_name: roundName,
-        start_time: matchForm.startTime || null,
-        sport: tournament.sport,
-        match_format: matchForm.matchFormat,
-      });
+      if (slotContext) {
+        await updateMatchRequest(slotContext.matchId, {
+          home_team: homeTeam,
+          away_team: awayTeam,
+          status: "scheduled",
+          sport: tournament.sport,
+        });
+      } else {
+        await createMatchRequest({
+          tournament_id: tournamentId,
+          home_team: homeTeam,
+          away_team: awayTeam,
+          round_name: roundName,
+          start_time: matchForm.startTime || null,
+          sport: tournament.sport,
+          match_format: matchForm.matchFormat,
+        });
+      }
 
-      setMatches((currentMatches) => [...currentMatches, createdMatch]);
-      setTournament((currentTournament) =>
-        currentTournament
-          ? {
-              ...currentTournament,
-              matches_count: currentTournament.matches_count + 1,
-            }
-          : currentTournament
-      );
-      setBracketData(null);
+      await reloadPageData();
       handleCloseCreateModal();
     } catch (error) {
       setMatchFormError(
-        error instanceof Error ? error.message : "Не удалось создать матч"
+        error instanceof Error ? error.message : "Не удалось сохранить матч"
       );
     } finally {
       setIsCreatingMatch(false);
@@ -306,22 +334,18 @@ function MatchList() {
       return;
     }
 
-    if (matches.length > 0) {
-      const confirmed = window.confirm(
-        "В турнире уже есть матчи. Сгенерировать демо-сетку поверх текущих данных?"
-      );
+    const confirmed = window.confirm(
+      "Сгенерировать демо-сетку по seed команд? Текущие пустые слоты первого раунда будут заполнены."
+    );
 
-      if (!confirmed) {
-        return;
-      }
+    if (!confirmed) {
+      return;
     }
 
     try {
       setIsGeneratingDemo(true);
-      const generatedBracket = await generateDemoBracketRequest(tournamentId);
-      setBracketData(generatedBracket);
-      const data = await loadTournamentMatchData(tournamentId);
-      applyTournamentMatchData(data);
+      await generateDemoBracketRequest(tournamentId);
+      await reloadPageData();
       setPageError("");
     } catch {
       setPageError("Не удалось сгенерировать demo bracket");
@@ -351,7 +375,7 @@ function MatchList() {
             <button
               type="button"
               className="match-list-create"
-              onClick={handleOpenCreateModal}
+              onClick={() => handleOpenCreateModal()}
               disabled={!tournament || teams.length < 2}
             >
               + Создать матч
@@ -388,16 +412,17 @@ function MatchList() {
 
         {!isLoading && !viewError && !hasMatches && (
           <section className="match-empty-state">
-            <h2>Матчи пока не созданы</h2>
+            <h2>Матчи пока не назначены</h2>
             <p>
-              Создайте первый матч вручную или сгенерируйте демо-сетку.
+              Сетка уже готова снизу. Нажмите + Добавить матч в нужном слоте
+              сетки или создайте отдельный матч вручную.
             </p>
 
             <div className="match-empty-actions">
               <button
                 type="button"
                 className="match-list-create"
-                onClick={handleOpenCreateModal}
+                onClick={() => handleOpenCreateModal()}
                 disabled={!tournament || teams.length < 2}
               >
                 + Создать матч
@@ -416,35 +441,38 @@ function MatchList() {
         )}
 
         {!isLoading && !viewError && hasMatches && (
-          <>
-            <section className="match-list-content">
-              <div className="match-column match-column-cyan">
-                <div className="match-column-title">
-                  <h2>Матчи</h2>
-                </div>
-
-                <div className="match-cards">
-                  {firstRoundMatches.map((match) => (
-                    <MatchCard key={match.id} match={match} />
-                  ))}
-                </div>
+          <section className="match-list-content">
+            <div className="match-column match-column-cyan">
+              <div className="match-column-title">
+                <h2>Матчи</h2>
               </div>
 
-              <div className="match-column match-column-orange">
-                <div className="match-column-title">
-                  <h2>Следующие этапы</h2>
-                </div>
-
-                <div className="match-cards">
-                  {nextRoundMatches.map((match) => (
-                    <MatchCard key={match.id} match={match} />
-                  ))}
-                </div>
+              <div className="match-cards">
+                {firstRoundMatches.map((match) => (
+                  <MatchCard key={match.id} match={match} />
+                ))}
               </div>
-            </section>
+            </div>
 
-            {bracketData && <TournamentBracket data={bracketData} />}
-          </>
+            <div className="match-column match-column-orange">
+              <div className="match-column-title">
+                <h2>Следующие этапы</h2>
+              </div>
+
+              <div className="match-cards">
+                {nextRoundMatches.map((match) => (
+                  <MatchCard key={match.id} match={match} />
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {!isLoading && !viewError && bracketData && (
+          <TournamentBracket
+            data={bracketData}
+            onAssignSlot={(slot) => handleOpenCreateModal(slot)}
+          />
         )}
       </section>
 
@@ -453,8 +481,10 @@ function MatchList() {
           <section className="match-create-modal" aria-label="Создание матча">
             <div className="match-modal-header">
               <div>
-                <p className="match-list-kicker">New match</p>
-                <h2>Создать матч</h2>
+                <p className="match-list-kicker">
+                  {slotContext ? `Bracket slot / ${slotContext.label}` : "New match"}
+                </p>
+                <h2>{slotContext ? "Добавить матч в сетку" : "Создать матч"}</h2>
               </div>
 
               <button
@@ -505,51 +535,62 @@ function MatchList() {
                 ))}
               </datalist>
 
-              <div className="match-form-row">
-                <label>
-                  Round name
-                  <input
-                    value={matchForm.roundName}
-                    onChange={(event) =>
-                      setMatchForm((currentForm) => ({
-                        ...currentForm,
-                        roundName: event.target.value,
-                      }))
-                    }
-                    placeholder="Custom match"
-                  />
-                </label>
+              {!slotContext && (
+                <>
+                  <div className="match-form-row">
+                    <label>
+                      Round name
+                      <input
+                        value={matchForm.roundName}
+                        onChange={(event) =>
+                          setMatchForm((currentForm) => ({
+                            ...currentForm,
+                            roundName: event.target.value,
+                          }))
+                        }
+                        placeholder="Custom match"
+                      />
+                    </label>
 
-                <label>
-                  Start time
-                  <input
-                    type="datetime-local"
-                    value={matchForm.startTime}
-                    onChange={(event) =>
-                      setMatchForm((currentForm) => ({
-                        ...currentForm,
-                        startTime: event.target.value,
-                      }))
-                    }
-                  />
-                </label>
-              </div>
+                    <label>
+                      Start time
+                      <input
+                        type="datetime-local"
+                        value={matchForm.startTime}
+                        onChange={(event) =>
+                          setMatchForm((currentForm) => ({
+                            ...currentForm,
+                            startTime: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                  </div>
 
-              <label>
-                Match format
-                <select
-                  value={matchForm.matchFormat}
-                  onChange={(event) =>
-                    setMatchForm((currentForm) => ({
-                      ...currentForm,
-                      matchFormat: event.target.value as MatchFormState["matchFormat"],
-                    }))
-                  }
-                >
-                  <option value="BO1">BO1</option>
-                  <option value="BO3">BO3</option>
-                </select>
-              </label>
+                  <label>
+                    Match format
+                    <select
+                      value={matchForm.matchFormat}
+                      onChange={(event) =>
+                        setMatchForm((currentForm) => ({
+                          ...currentForm,
+                          matchFormat: event.target.value as MatchFormState["matchFormat"],
+                        }))
+                      }
+                    >
+                      <option value="BO1">BO1</option>
+                      <option value="BO3">BO3</option>
+                    </select>
+                  </label>
+                </>
+              )}
+
+              {slotContext && (
+                <p className="match-form-help">
+                  Матч будет назначен в слот {slotContext.label}. После сохранения
+                  он появится в турнирной сетке и в списке матчей.
+                </p>
+              )}
 
               {matchFormError && (
                 <p className="match-form-error">{matchFormError}</p>
@@ -569,7 +610,11 @@ function MatchList() {
                   className="match-list-create"
                   disabled={isCreatingMatch}
                 >
-                  {isCreatingMatch ? "Создаём..." : "Создать"}
+                  {isCreatingMatch
+                    ? "Сохраняем..."
+                    : slotContext
+                      ? "Добавить в сетку"
+                      : "Создать"}
                 </button>
               </div>
             </form>

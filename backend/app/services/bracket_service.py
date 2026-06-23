@@ -202,14 +202,12 @@ async def get_or_create_tournament_bracket_response(
     if not tournament:
         raise HTTPException(status_code=404, detail="Tournament not found")
 
-    bracket_result = await db.execute(
-        select(TournamentBracket).where(TournamentBracket.tournament_id == tournament_id)
+    bracket = await get_or_create_empty_tournament_bracket(
+        tournament=tournament,
+        db=db,
     )
-    bracket = bracket_result.scalar_one_or_none()
 
-    if not bracket:
-        bracket = await create_tournament_bracket(tournament=tournament, db=db)
-        await db.commit()
+    await db.commit()
 
     return await build_tournament_bracket_response(
         tournament=tournament,
@@ -218,10 +216,18 @@ async def get_or_create_tournament_bracket_response(
     )
 
 
-async def create_tournament_bracket(
+async def get_or_create_empty_tournament_bracket(
     tournament: Tournament,
     db: AsyncSession,
 ) -> TournamentBracket:
+    bracket_result = await db.execute(
+        select(TournamentBracket).where(TournamentBracket.tournament_id == tournament.id)
+    )
+    bracket = bracket_result.scalar_one_or_none()
+
+    if bracket:
+        return bracket
+
     team_result = await db.execute(
         select(Team)
         .where(Team.tournament_id == tournament.id)
@@ -251,9 +257,23 @@ async def create_tournament_bracket(
     db.add(bracket)
     await db.flush()
 
+    await create_empty_bracket_slot_matches(
+        tournament=tournament,
+        bracket=bracket,
+        db=db,
+    )
+
+    return bracket
+
+
+async def create_empty_bracket_slot_matches(
+    tournament: Tournament,
+    bracket: TournamentBracket,
+    db: AsyncSession,
+) -> None:
     slots_result = await db.execute(
         select(BracketTemplateSlot)
-        .where(BracketTemplateSlot.template_id == template.id)
+        .where(BracketTemplateSlot.template_id == bracket.template_id)
         .order_by(
             BracketTemplateSlot.round_index.asc(),
             BracketTemplateSlot.bracket_order.asc(),
@@ -264,7 +284,7 @@ async def create_tournament_bracket(
     match_id_by_slot = {
         slot.slot_key: _build_match_id(
             tournament_id=tournament.id,
-            template_id=template.id,
+            template_id=bracket.template_id,
             slot_key=slot.slot_key,
         )
         for slot in slots
@@ -278,61 +298,128 @@ async def create_tournament_bracket(
             else None
         )
 
+        home_team_name = _get_empty_slot_label(slot=slot, side="home")
+        away_team_name = _get_empty_slot_label(slot=slot, side="away")
+
+        db.add(
+            Match(
+                id=match_id,
+                tournament_id=tournament.id,
+                bracket_id=bracket.id,
+                template_slot_key=slot.slot_key,
+                home_team_id=None,
+                away_team_id=None,
+                winner_team_id=None,
+                home_team=home_team_name,
+                away_team=away_team_name,
+                home_score=0,
+                away_score=0,
+                status="scheduled",
+                timer_seconds=0,
+                sport=tournament.sport,
+                round_index=slot.round_index,
+                round_name=slot.round_name,
+                bracket_order=slot.bracket_order,
+                next_match_id=next_match_id,
+                next_match_slot=slot.next_match_slot,
+            )
+        )
+
+
+async def generate_demo_tournament_bracket_response(
+    tournament_id: str,
+    db: AsyncSession,
+) -> TournamentBracketResponse:
+    tournament = await db.get(Tournament, tournament_id)
+
+    if not tournament:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+
+    bracket = await get_or_create_empty_tournament_bracket(
+        tournament=tournament,
+        db=db,
+    )
+
+    await fill_first_round_with_seeded_teams(
+        tournament=tournament,
+        bracket=bracket,
+        db=db,
+    )
+
+    await db.commit()
+
+    return await build_tournament_bracket_response(
+        tournament=tournament,
+        bracket=bracket,
+        db=db,
+    )
+
+
+async def fill_first_round_with_seeded_teams(
+    tournament: Tournament,
+    bracket: TournamentBracket,
+    db: AsyncSession,
+) -> None:
+    team_result = await db.execute(
+        select(Team)
+        .where(Team.tournament_id == tournament.id)
+        .order_by(Team.seed.asc())
+    )
+    teams = team_result.scalars().all()
+
+    matches_result = await db.execute(
+        select(Match)
+        .where(Match.bracket_id == bracket.id)
+        .order_by(Match.round_index.asc(), Match.bracket_order.asc())
+    )
+    matches = matches_result.scalars().all()
+
+    for match in matches:
+        if (match.round_index or 1) != 1:
+            match.home_team = _get_empty_slot_label_by_match(match=match, side="home")
+            match.away_team = _get_empty_slot_label_by_match(match=match, side="away")
+            match.home_team_id = None
+            match.away_team_id = None
+            match.home_score = 0
+            match.away_score = 0
+            match.status = "scheduled"
+            continue
+
         home_team_id, home_team_name = _resolve_initial_slot_team(
-            slot=slot,
+            slot_key=match.template_slot_key or "",
+            bracket_order=match.bracket_order or 1,
             teams=teams,
-            template_id=template.id,
+            template_id=bracket.template_id,
             side="home",
         )
         away_team_id, away_team_name = _resolve_initial_slot_team(
-            slot=slot,
+            slot_key=match.template_slot_key or "",
+            bracket_order=match.bracket_order or 1,
             teams=teams,
-            template_id=template.id,
+            template_id=bracket.template_id,
             side="away",
         )
 
-        status = "scheduled"
-        home_score = 0
-        away_score = 0
-        winner_team_id = None
+        match.home_team_id = home_team_id
+        match.away_team_id = away_team_id
+        match.home_team = home_team_name
+        match.away_team = away_team_name
+        match.home_score = 0
+        match.away_score = 0
+        match.status = "scheduled"
+        match.winner_team_id = None
 
         if away_team_name == "BYE" and home_team_id:
-            status = "finished"
-            home_score = 1
-            away_score = 0
-            winner_team_id = home_team_id
+            match.status = "finished"
+            match.home_score = 1
+            match.away_score = 0
+            match.winner_team_id = home_team_id
 
         if home_team_name == "BYE" and away_team_id:
-            status = "finished"
-            home_score = 0
-            away_score = 1
-            winner_team_id = away_team_id
-
-        match = Match(
-            id=match_id,
-            tournament_id=tournament.id,
-            bracket_id=bracket.id,
-            template_slot_key=slot.slot_key,
-            home_team_id=home_team_id,
-            away_team_id=away_team_id,
-            winner_team_id=winner_team_id,
-            home_team=home_team_name,
-            away_team=away_team_name,
-            home_score=home_score,
-            away_score=away_score,
-            status=status,
-            timer_seconds=0,
-            sport=tournament.sport,
-            round_index=slot.round_index,
-            round_name=slot.round_name,
-            bracket_order=slot.bracket_order,
-            next_match_id=next_match_id,
-            next_match_slot=slot.next_match_slot,
-        )
-
-        db.add(match)
-
-    return bracket
+            match.status = "finished"
+            match.home_score = 0
+            match.away_score = 1
+            match.winner_team_id = away_team_id
 
 
 def _select_template_id(team_count: int) -> str:
@@ -352,25 +439,47 @@ def _build_match_id(tournament_id: str, template_id: str, slot_key: str) -> str:
     return f"{tournament_id}-{slot_key}"
 
 
+def _get_empty_slot_label(slot: BracketTemplateSlot, side: str) -> str:
+    if slot.round_index == 1:
+        return "TBD"
+
+    source_slot_key = (
+        slot.source_home_slot_key if side == "home" else slot.source_away_slot_key
+    )
+
+    if source_slot_key:
+        return f"Winner {source_slot_key.upper()}"
+
+    return "TBD"
+
+
+def _get_empty_slot_label_by_match(match: Match, side: str) -> str:
+    if (match.round_index or 1) == 1:
+        return "TBD"
+
+    if match.template_slot_key == "final":
+        return "Winner SF #1" if side == "home" else "Winner SF #2"
+
+    if match.template_slot_key == "sf1":
+        return "Winner QF #1" if side == "home" else "Winner QF #2"
+
+    if match.template_slot_key == "sf2":
+        return "Winner QF #3" if side == "home" else "Winner QF #4"
+
+    return "TBD"
+
+
 def _resolve_initial_slot_team(
-    slot: BracketTemplateSlot,
+    slot_key: str,
+    bracket_order: int,
     teams: List[Team],
     template_id: str,
     side: str,
 ) -> tuple[Optional[str], str]:
-    if slot.round_index != 1:
-        source_slot_key = (
-            slot.source_home_slot_key if side == "home" else slot.source_away_slot_key
-        )
-
-        if source_slot_key:
-            return None, f"Winner {source_slot_key.upper()}"
-
-        return None, "TBD"
-
     seed_number = _get_seed_number_for_slot(
         template_id=template_id,
-        slot_key=slot.slot_key,
+        slot_key=slot_key,
+        bracket_order=bracket_order,
         side=side,
     )
 
@@ -388,6 +497,7 @@ def _resolve_initial_slot_team(
 def _get_seed_number_for_slot(
     template_id: str,
     slot_key: str,
+    bracket_order: int,
     side: str,
 ) -> Optional[int]:
     single_elimination_4_seed_map = {
@@ -407,6 +517,9 @@ def _get_seed_number_for_slot(
 
     if template_id == SINGLE_ELIMINATION_8_TEMPLATE_ID:
         return single_elimination_8_seed_map.get(slot_key, {}).get(side)
+
+    if bracket_order:
+        return bracket_order
 
     return None
 
@@ -437,6 +550,16 @@ async def build_tournament_bracket_response(
         .order_by(Match.round_index.asc(), Match.bracket_order.asc())
     )
     matches = matches_result.scalars().all()
+
+    slot_result = await db.execute(
+        select(BracketTemplateSlot)
+        .where(BracketTemplateSlot.template_id == bracket.template_id)
+        .order_by(
+            BracketTemplateSlot.round_index.asc(),
+            BracketTemplateSlot.bracket_order.asc(),
+        )
+    )
+    slots = slot_result.scalars().all()
 
     slot_overrides: Dict[str, Dict[str, str]] = defaultdict(dict)
     resolved_matches: List[BracketMatchResponse] = []
@@ -472,18 +595,26 @@ async def build_tournament_bracket_response(
             )
         )
 
-    rounds_map: Dict[int, List[BracketMatchResponse]] = defaultdict(list)
+    matches_by_position = {
+        (match.round_index, match.bracket_order): match for match in resolved_matches
+    }
 
-    for match in resolved_matches:
-        rounds_map[match.round_index].append(match)
+    rounds_map: Dict[int, List[BracketMatchResponse]] = defaultdict(list)
+    round_names: Dict[int, str] = {}
+
+    for slot in slots:
+        round_names[slot.round_index] = slot.round_name
+        match = matches_by_position.get((slot.round_index, slot.bracket_order))
+        if match:
+            rounds_map[slot.round_index].append(match)
 
     rounds = [
         BracketRoundResponse(
             round_index=round_index,
-            round_name=matches_in_round[0].round_name,
-            matches=matches_in_round,
+            round_name=round_names.get(round_index, "Round"),
+            matches=rounds_map.get(round_index, []),
         )
-        for round_index, matches_in_round in sorted(rounds_map.items())
+        for round_index in sorted(round_names.keys())
     ]
 
     return TournamentBracketResponse(
@@ -513,11 +644,11 @@ def _get_match_winner(
     if status != "finished":
         return None
 
-    if home_team == "BYE":
-        return away_team
+    if _is_placeholder_team(home_team) or home_team == "BYE":
+        return away_team if not _is_placeholder_team(away_team) else None
 
-    if away_team == "BYE":
-        return home_team
+    if _is_placeholder_team(away_team) or away_team == "BYE":
+        return home_team if not _is_placeholder_team(home_team) else None
 
     if home_score == away_score:
         return None
@@ -526,3 +657,8 @@ def _get_match_winner(
         return home_team
 
     return away_team
+
+
+def _is_placeholder_team(value: str) -> bool:
+    normalized = value.strip().lower()
+    return normalized == "tbd" or normalized.startswith("winner ")
