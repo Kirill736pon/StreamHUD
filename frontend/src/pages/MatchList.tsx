@@ -7,13 +7,13 @@ import {
   type FormEvent,
 } from "react";
 import {
+  assignMatchToBracketRequest,
   createMatchRequest,
   generateDemoBracketRequest,
   getTournamentBracketRequest,
   getTournamentMatchesRequest,
   getTournamentRequest,
   getTournamentTeamsRequest,
-  updateMatchRequest,
   type BackendMatch,
   type BackendTeam,
   type BackendTournament,
@@ -31,7 +31,7 @@ type MatchFormState = {
 };
 
 type BracketSlotContext = {
-  matchId: string;
+  slotKey: string;
   label: string;
   roundName: string;
   roundIndex: number;
@@ -172,6 +172,7 @@ function MatchList() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [slotContext, setSlotContext] = useState<BracketSlotContext | null>(null);
   const [matchForm, setMatchForm] = useState<MatchFormState>(DEFAULT_MATCH_FORM);
+  const [selectedBracketMatchId, setSelectedBracketMatchId] = useState("");
   const [matchFormError, setMatchFormError] = useState("");
   const [isCreatingMatch, setIsCreatingMatch] = useState(false);
   const [isGeneratingDemo, setIsGeneratingDemo] = useState(false);
@@ -251,6 +252,7 @@ function MatchList() {
   const nextRoundMatches = sortedMatches.filter(
     (match) => getRoundIndex(match) > 1
   );
+  const assignableMatches = sortedMatches.filter((match) => !match.bracket_id);
 
   const handleOpenCreateModal = (slot?: BracketSlotContext) => {
     setSlotContext(slot ?? null);
@@ -260,6 +262,7 @@ function MatchList() {
       awayTeam: teams[1]?.name ?? "",
       roundName: slot?.roundName ?? "",
     });
+    setSelectedBracketMatchId(assignableMatches[0]?.id ?? "");
     setMatchFormError("");
     setIsCreateModalOpen(true);
   };
@@ -268,6 +271,7 @@ function MatchList() {
     setIsCreateModalOpen(false);
     setSlotContext(null);
     setMatchForm(DEFAULT_MATCH_FORM);
+    setSelectedBracketMatchId("");
     setMatchFormError("");
   };
 
@@ -282,12 +286,17 @@ function MatchList() {
     const homeTeam = matchForm.homeTeam.trim();
     const awayTeam = matchForm.awayTeam.trim();
 
-    if (!homeTeam || !awayTeam) {
+    if (slotContext && !selectedBracketMatchId) {
+      setMatchFormError("Сначала создайте матч, затем выберите его для сетки");
+      return;
+    }
+
+    if (!slotContext && (!homeTeam || !awayTeam)) {
       setMatchFormError("Выберите или введите две команды");
       return;
     }
 
-    if (homeTeam.toLowerCase() === awayTeam.toLowerCase()) {
+    if (!slotContext && homeTeam.toLowerCase() === awayTeam.toLowerCase()) {
       setMatchFormError("Home/Radiant и Away/Dire не должны совпадать");
       return;
     }
@@ -300,12 +309,11 @@ function MatchList() {
       setMatchFormError("");
 
       if (slotContext) {
-        await updateMatchRequest(slotContext.matchId, {
-          home_team: homeTeam,
-          away_team: awayTeam,
-          status: "scheduled",
-          sport: tournament.sport,
-        });
+        await assignMatchToBracketRequest(
+          tournamentId,
+          selectedBracketMatchId,
+          slotContext.slotKey
+        );
       } else {
         await createMatchRequest({
           tournament_id: tournamentId,
@@ -497,46 +505,75 @@ function MatchList() {
             </div>
 
             <form className="match-create-form" onSubmit={handleCreateMatch}>
-              <div className="match-form-row">
-                <label>
-                  Home/Radiant team
-                  <input
-                    list="match-team-options"
-                    value={matchForm.homeTeam}
-                    onChange={(event) =>
-                      setMatchForm((currentForm) => ({
-                        ...currentForm,
-                        homeTeam: event.target.value,
-                      }))
-                    }
-                    placeholder="Innopolis Falcons"
-                  />
-                </label>
-
-                <label>
-                  Away/Dire team
-                  <input
-                    list="match-team-options"
-                    value={matchForm.awayTeam}
-                    onChange={(event) =>
-                      setMatchForm((currentForm) => ({
-                        ...currentForm,
-                        awayTeam: event.target.value,
-                      }))
-                    }
-                    placeholder="KFU Wolves"
-                  />
-                </label>
-              </div>
-
-              <datalist id="match-team-options">
-                {teams.map((team) => (
-                  <option key={team.id} value={team.name} />
-                ))}
-              </datalist>
-
-              {!slotContext && (
+              {slotContext ? (
                 <>
+                  <label>
+                    Существующий матч
+                    <select
+                      value={selectedBracketMatchId}
+                      onChange={(event) =>
+                        setSelectedBracketMatchId(event.target.value)
+                      }
+                    >
+                      {assignableMatches.length === 0 && (
+                        <option value="">Нет доступных матчей</option>
+                      )}
+
+                      {assignableMatches.map((match) => (
+                        <option key={match.id} value={match.id}>
+                          {match.home_team} vs {match.away_team} /{" "}
+                          {getRoundLabel(match.round_name)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <p className="match-form-help">
+                    В слот {slotContext.label} можно отправить только матч,
+                    который уже создан кнопкой + Создать матч и еще не находится
+                    в сетке.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="match-form-row">
+                    <label>
+                      Home/Radiant team
+                      <input
+                        list="match-team-options"
+                        value={matchForm.homeTeam}
+                        onChange={(event) =>
+                          setMatchForm((currentForm) => ({
+                            ...currentForm,
+                            homeTeam: event.target.value,
+                          }))
+                        }
+                        placeholder="Innopolis Falcons"
+                      />
+                    </label>
+
+                    <label>
+                      Away/Dire team
+                      <input
+                        list="match-team-options"
+                        value={matchForm.awayTeam}
+                        onChange={(event) =>
+                          setMatchForm((currentForm) => ({
+                            ...currentForm,
+                            awayTeam: event.target.value,
+                          }))
+                        }
+                        placeholder="KFU Wolves"
+                      />
+                    </label>
+                  </div>
+
+                  <datalist id="match-team-options">
+                    {teams.map((team) => (
+                      <option key={team.id} value={team.name} />
+                    ))}
+                  </datalist>
+
                   <div className="match-form-row">
                     <label>
                       Round name
@@ -583,13 +620,6 @@ function MatchList() {
                     </select>
                   </label>
                 </>
-              )}
-
-              {slotContext && (
-                <p className="match-form-help">
-                  Матч будет назначен в слот {slotContext.label}. После сохранения
-                  он появится в турнирной сетке и в списке матчей.
-                </p>
               )}
 
               {matchFormError && (

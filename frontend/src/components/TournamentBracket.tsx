@@ -3,7 +3,7 @@ import type { BracketMatch, TournamentBracketData } from "../api/client";
 import "./TournamentBracket.css";
 
 type BracketSlotPayload = {
-  matchId: string;
+  slotKey: string;
   label: string;
   roundName: string;
   roundIndex: number;
@@ -94,13 +94,13 @@ function MatchCard({
           <strong>0</strong>
         </div>
 
-        {match && onAssignSlot && (
+        {match?.template_slot_key && onAssignSlot && (
           <button
             type="button"
             className="bracket-add-match-button"
             onClick={() =>
               onAssignSlot({
-                matchId: match.id,
+                slotKey: match.template_slot_key as string,
                 label,
                 roundName: match.round_name,
                 roundIndex: match.round_index,

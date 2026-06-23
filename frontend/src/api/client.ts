@@ -71,6 +71,7 @@ export type BackendMatch = {
   start_time?: string | null;
   tournament_id?: string | null;
   bracket_id?: string | null;
+  template_slot_key?: string | null;
   round_index?: number | null;
   round_name?: string | null;
   bracket_order?: number | null;
@@ -331,6 +332,7 @@ export type BracketTeam = {
 
 export type BracketMatch = {
   id: string;
+  template_slot_key?: string | null;
   round_index: number;
   round_name: string;
   bracket_order: number;
@@ -369,6 +371,23 @@ export function generateDemoBracketRequest(tournamentId: string) {
     `/api/tournaments/${tournamentId}/bracket/demo`,
     {
       method: "POST",
+    }
+  );
+}
+
+export function assignMatchToBracketRequest(
+  tournamentId: string,
+  matchId: string,
+  slotKey: string
+) {
+  return request<TournamentBracketData>(
+    `/api/tournaments/${tournamentId}/bracket/assign`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        match_id: matchId,
+        slot_key: slotKey,
+      }),
     }
   );
 }

@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
+    BracketAssignMatch,
     BracketMatchResponse,
     BracketRoundResponse,
     BracketTeamResponse,
@@ -257,12 +258,6 @@ async def get_or_create_empty_tournament_bracket(
     db.add(bracket)
     await db.flush()
 
-    await create_empty_bracket_slot_matches(
-        tournament=tournament,
-        bracket=bracket,
-        db=db,
-    )
-
     return bracket
 
 
@@ -326,6 +321,86 @@ async def create_empty_bracket_slot_matches(
         )
 
 
+async def assign_existing_match_to_bracket_slot_response(
+    tournament_id: str,
+    data: BracketAssignMatch,
+    db: AsyncSession,
+) -> TournamentBracketResponse:
+    tournament = await db.get(Tournament, tournament_id)
+
+    if not tournament:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+
+    bracket = await get_or_create_empty_tournament_bracket(
+        tournament=tournament,
+        db=db,
+    )
+
+    slot = await _get_template_slot(
+        template_id=bracket.template_id,
+        slot_key=data.slot_key,
+        db=db,
+    )
+
+    match = await db.get(Match, data.match_id)
+
+    if not match or match.tournament_id != tournament.id:
+        raise HTTPException(status_code=404, detail="Match not found in tournament")
+
+    occupied_result = await db.execute(
+        select(Match).where(
+            Match.bracket_id == bracket.id,
+            Match.template_slot_key == slot.slot_key,
+            Match.id != match.id,
+        )
+    )
+
+    occupied_match = occupied_result.scalar_one_or_none()
+
+    if occupied_match:
+        if not _is_empty_bracket_slot_match(occupied_match):
+            raise HTTPException(status_code=409, detail="Bracket slot is already occupied")
+
+        await db.delete(occupied_match)
+        await db.flush()
+
+    if match.bracket_id and match.bracket_id != bracket.id:
+        raise HTTPException(status_code=409, detail="Match already belongs to another bracket")
+
+    next_slot = await _get_next_template_slot(
+        template_id=bracket.template_id,
+        next_slot_key=slot.next_slot_key,
+        db=db,
+    )
+    next_match = None
+
+    if next_slot:
+        next_match_result = await db.execute(
+            select(Match).where(
+                Match.bracket_id == bracket.id,
+                Match.template_slot_key == next_slot.slot_key,
+            )
+        )
+        next_match = next_match_result.scalar_one_or_none()
+
+    match.bracket_id = bracket.id
+    match.template_slot_key = slot.slot_key
+    match.round_index = slot.round_index
+    match.round_name = slot.round_name
+    match.bracket_order = slot.bracket_order
+    match.next_match_id = next_match.id if next_match else None
+    match.next_match_slot = slot.next_match_slot
+
+    await db.commit()
+    await db.refresh(match)
+
+    return await build_tournament_bracket_response(
+        tournament=tournament,
+        bracket=bracket,
+        db=db,
+    )
+
+
 async def generate_demo_tournament_bracket_response(
     tournament_id: str,
     db: AsyncSession,
@@ -340,6 +415,12 @@ async def generate_demo_tournament_bracket_response(
         db=db,
     )
 
+    await ensure_empty_bracket_slot_matches(
+        tournament=tournament,
+        bracket=bracket,
+        db=db,
+    )
+
     await fill_first_round_with_seeded_teams(
         tournament=tournament,
         bracket=bracket,
@@ -349,6 +430,28 @@ async def generate_demo_tournament_bracket_response(
     await db.commit()
 
     return await build_tournament_bracket_response(
+        tournament=tournament,
+        bracket=bracket,
+        db=db,
+    )
+
+
+async def ensure_empty_bracket_slot_matches(
+    tournament: Tournament,
+    bracket: TournamentBracket,
+    db: AsyncSession,
+) -> None:
+    matches_result = await db.execute(
+        select(Match).where(Match.bracket_id == bracket.id)
+    )
+    existing_slot_keys = {
+        match.template_slot_key for match in matches_result.scalars().all()
+    }
+
+    if existing_slot_keys:
+        return
+
+    await create_empty_bracket_slot_matches(
         tournament=tournament,
         bracket=bracket,
         db=db,
@@ -532,6 +635,42 @@ def _get_team_by_seed(teams: List[Team], seed_number: int) -> Optional[Team]:
     return None
 
 
+async def _get_template_slot(
+    template_id: str,
+    slot_key: str,
+    db: AsyncSession,
+) -> BracketTemplateSlot:
+    slot_result = await db.execute(
+        select(BracketTemplateSlot).where(
+            BracketTemplateSlot.template_id == template_id,
+            BracketTemplateSlot.slot_key == slot_key,
+        )
+    )
+    slot = slot_result.scalar_one_or_none()
+
+    if not slot:
+        raise HTTPException(status_code=404, detail="Bracket slot not found")
+
+    return slot
+
+
+async def _get_next_template_slot(
+    template_id: str,
+    next_slot_key: Optional[str],
+    db: AsyncSession,
+) -> Optional[BracketTemplateSlot]:
+    if not next_slot_key:
+        return None
+
+    slot_result = await db.execute(
+        select(BracketTemplateSlot).where(
+            BracketTemplateSlot.template_id == template_id,
+            BracketTemplateSlot.slot_key == next_slot_key,
+        )
+    )
+    return slot_result.scalar_one_or_none()
+
+
 async def build_tournament_bracket_response(
     tournament: Tournament,
     bracket: TournamentBracket,
@@ -562,51 +701,61 @@ async def build_tournament_bracket_response(
     slots = slot_result.scalars().all()
 
     slot_overrides: Dict[str, Dict[str, str]] = defaultdict(dict)
-    resolved_matches: List[BracketMatchResponse] = []
+    resolved_matches_by_slot: Dict[str, BracketMatchResponse] = {}
+    matches_by_slot = {
+        match.template_slot_key: match
+        for match in matches
+        if match.template_slot_key
+    }
 
-    for match in matches:
-        home_label = slot_overrides[match.id].get("home", match.home_team)
-        away_label = slot_overrides[match.id].get("away", match.away_team)
+    for slot in slots:
+        match = matches_by_slot.get(slot.slot_key)
+        home_label = slot_overrides[slot.slot_key].get(
+            "home",
+            match.home_team if match else _get_empty_slot_label(slot=slot, side="home"),
+        )
+        away_label = slot_overrides[slot.slot_key].get(
+            "away",
+            match.away_team if match else _get_empty_slot_label(slot=slot, side="away"),
+        )
+        home_score = match.home_score if match else 0
+        away_score = match.away_score if match else 0
+        status = match.status if match else "scheduled"
 
         winner_team = _get_match_winner(
-            status=match.status,
+            status=status,
             home_team=home_label,
             away_team=away_label,
-            home_score=match.home_score,
-            away_score=match.away_score,
+            home_score=home_score,
+            away_score=away_score,
         )
 
-        if winner_team and match.next_match_id and match.next_match_slot:
-            slot_overrides[match.next_match_id][match.next_match_slot] = winner_team
+        if winner_team and slot.next_slot_key and slot.next_match_slot:
+            slot_overrides[slot.next_slot_key][slot.next_match_slot] = winner_team
 
-        resolved_matches.append(
+        resolved_matches_by_slot[slot.slot_key] = (
             BracketMatchResponse(
-                id=match.id,
-                round_index=match.round_index or 1,
-                round_name=match.round_name or "Round",
-                bracket_order=match.bracket_order or 1,
+                id=match.id if match else f"{bracket.id}-{slot.slot_key}",
+                template_slot_key=slot.slot_key,
+                round_index=slot.round_index,
+                round_name=slot.round_name,
+                bracket_order=slot.bracket_order,
                 home_team=home_label,
                 away_team=away_label,
-                home_score=match.home_score,
-                away_score=match.away_score,
-                status=match.status,
+                home_score=home_score,
+                away_score=away_score,
+                status=status,
                 winner_team=winner_team,
-                start_time=match.start_time,
+                start_time=match.start_time if match else None,
             )
         )
-
-    matches_by_position = {
-        (match.round_index, match.bracket_order): match for match in resolved_matches
-    }
 
     rounds_map: Dict[int, List[BracketMatchResponse]] = defaultdict(list)
     round_names: Dict[int, str] = {}
 
     for slot in slots:
         round_names[slot.round_index] = slot.round_name
-        match = matches_by_position.get((slot.round_index, slot.bracket_order))
-        if match:
-            rounds_map[slot.round_index].append(match)
+        rounds_map[slot.round_index].append(resolved_matches_by_slot[slot.slot_key])
 
     rounds = [
         BracketRoundResponse(
@@ -662,3 +811,7 @@ def _get_match_winner(
 def _is_placeholder_team(value: str) -> bool:
     normalized = value.strip().lower()
     return normalized == "tbd" or normalized.startswith("winner ")
+
+
+def _is_empty_bracket_slot_match(match: Match) -> bool:
+    return _is_placeholder_team(match.home_team) or _is_placeholder_team(match.away_team)
