@@ -152,6 +152,7 @@ export type OverlayConfig = {
   selected_player_ids: string[];
   home_camera_url: string;
   away_camera_url: string;
+  player_camera_urls: Record<string, string>;
   theme: HudTheme;
   selected_player_id: string;
   selected_stats_mode: HudStatsMode;

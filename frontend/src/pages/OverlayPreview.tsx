@@ -15,6 +15,7 @@ import "./OverlayPreview.css";
 type HudOverlaySettings = {
   homeCameraUrl: string;
   awayCameraUrl: string;
+  playerCameraUrls: Record<string, string>;
   theme: HudTheme;
   selectedPlayerId: string;
   selectedStatsMode: HudStatsMode;
@@ -40,6 +41,7 @@ type HudPlayer = {
 const DEFAULT_SETTINGS: HudOverlaySettings = {
   homeCameraUrl: "",
   awayCameraUrl: "",
+  playerCameraUrls: {},
   theme: "red",
   selectedPlayerId: "radiant-1",
   selectedStatsMode: "full",
@@ -70,6 +72,7 @@ function overlayConfigToSettings(
   return {
     homeCameraUrl: config.home_camera_url ?? fallback.homeCameraUrl,
     awayCameraUrl: config.away_camera_url ?? fallback.awayCameraUrl,
+    playerCameraUrls: config.player_camera_urls ?? fallback.playerCameraUrls,
     theme: config.theme ?? fallback.theme,
     selectedPlayerId: config.selected_player_id ?? fallback.selectedPlayerId,
     selectedStatsMode: config.selected_stats_mode ?? fallback.selectedStatsMode,
@@ -374,7 +377,8 @@ function createHudPlayers(
           mapStatsToHudPlayer(
             player,
             match.home_team,
-            index === 0 ? settings.homeCameraUrl : undefined
+            settings.playerCameraUrls[player.id] ||
+              (index === 0 ? settings.homeCameraUrl : undefined)
           )
         )
       : [];
@@ -385,7 +389,8 @@ function createHudPlayers(
           mapStatsToHudPlayer(
             player,
             match.away_team,
-            index === 0 ? settings.awayCameraUrl : undefined
+            settings.playerCameraUrls[player.id] ||
+              (index === 0 ? settings.awayCameraUrl : undefined)
           )
         )
       : [];

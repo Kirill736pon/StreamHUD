@@ -956,6 +956,35 @@
   gap: 10px;
 }
 
+.hud-camera-receiver-list {
+  display: grid;
+  gap: 10px;
+}
+
+.hud-camera-receiver-row {
+  grid-template-columns: minmax(180px, 0.34fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px !important;
+  padding: 10px;
+  border: 1px solid rgba(0, 220, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(2, 8, 18, 0.42);
+}
+
+.hud-camera-receiver-row span {
+  overflow: hidden;
+  color: rgba(244, 248, 255, 0.82);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-camera-empty {
+  padding: 12px 14px;
+  border: 1px dashed rgba(0, 220, 255, 0.2);
+  border-radius: 10px;
+  background: rgba(0, 220, 255, 0.04);
+}
+
 .overlay-screen-list {
   display: grid;
   gap: 10px;
