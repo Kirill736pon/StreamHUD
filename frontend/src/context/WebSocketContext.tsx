@@ -21,7 +21,7 @@ type WsEventType =
   | "player_updated"
   | "player_deleted"
   | "overlay_config_updated"
-  | "dota_match_synced";
+  | "dota_gsi_update";
 
 type WsMessage = {
   type: WsEventType | string;

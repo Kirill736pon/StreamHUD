@@ -1193,7 +1193,7 @@
 }
 
 /* Dota 2 Sync Panel */
-.dota-sync-panel {
+.gsi-status-panel {
   margin-top: 22px;
   padding: 18px 22px;
   border: 1px solid rgba(0, 209, 255, 0.25);
@@ -1201,63 +1201,61 @@
   background: rgba(4, 18, 37, 0.55);
 }
 
-.dota-sync-header {
+.gsi-status-header {
   margin-bottom: 12px;
 }
 
-.dota-sync-header h2 {
+.gsi-status-header h2 {
   margin: 0 0 4px;
   font-size: 18px;
   color: #0fdcff;
 }
 
-.dota-sync-header p {
+.gsi-status-header p {
   margin: 0;
   font-size: 13px;
   color: #8b9dc3;
 }
 
-.dota-sync-form {
+.gsi-status-header code {
+  color: #0fdcff;
+  font-size: 12px;
+  background: rgba(0, 209, 255, 0.1);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.gsi-status-info {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
 }
 
-.dota-sync-form label {
-  display: grid;
-  gap: 4px;
-  font-size: 12px;
+.gsi-status-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.gsi-status-dot.gsi-connected {
+  background: #2cffb2;
+  box-shadow: 0 0 6px rgba(44, 255, 178, 0.8);
+}
+
+.gsi-status-dot.gsi-disconnected {
+  background: #ff4444;
+  box-shadow: 0 0 6px rgba(255, 68, 68, 0.6);
+}
+
+.gsi-nickname-label {
   color: #8b9dc3;
+  font-size: 14px;
+  margin-left: 8px;
 }
 
-.dota-sync-form input {
-  width: 220px;
-  padding: 8px 10px;
-  border: 1px solid rgba(0, 209, 255, 0.3);
-  border-radius: 6px;
-  background: rgba(2, 8, 20, 0.8);
+.gsi-nickname-label strong {
   color: #f4f8ff;
-  font-size: 14px;
-}
-
-.dota-sync-button {
-  padding: 8px 18px;
-  border: 1px solid rgba(255, 120, 40, 0.45);
-  border-radius: 6px;
-  background: rgba(255, 120, 40, 0.12);
-  color: #ff7828;
-  font-size: 14px;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.dota-sync-button:hover:not(:disabled) {
-  background: rgba(255, 120, 40, 0.28);
-}
-
-.dota-sync-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 /* WebSocket status indicator */

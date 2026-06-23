@@ -58,6 +58,7 @@ else:
         "http://localhost:3000",
         "http://10.93.26.177:5173",
         "http://10.93.26.177",
+        "null",
     ]
 
 app.add_middleware(

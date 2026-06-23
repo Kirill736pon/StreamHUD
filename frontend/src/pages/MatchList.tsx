@@ -249,19 +249,11 @@ function MatchList() {
       );
     };
 
-    const handleDotaSynced = (msg: { data: unknown }) => {
-      const syncedMatch = msg.data as BackendMatch;
-      setMatches((current) =>
-        current.map((m) => m.id === syncedMatch.id ? syncedMatch : m)
-      );
-    };
-
     addListener("match_created", handleMatchCreated);
     addListener("match_updated", handleMatchUpdated);
     addListener("match_deleted", handleMatchDeleted);
     addListener("score_updated", handleScoreUpdated);
     addListener("timer_updated", handleScoreUpdated);
-    addListener("dota_match_synced", handleDotaSynced);
 
     return () => {
       unsubscribe(channel);
@@ -270,7 +262,6 @@ function MatchList() {
       removeListener("match_deleted", handleMatchDeleted);
       removeListener("score_updated", handleScoreUpdated);
       removeListener("timer_updated", handleScoreUpdated);
-      removeListener("dota_match_synced", handleDotaSynced);
     };
   }, [tournamentId, subscribe, unsubscribe, addListener, removeListener, isConnected]);
 

@@ -87,7 +87,7 @@ Routers to modify:
 | `score_timer_router` | score_updated, timer_updated |
 | `player_stats_router` | player_created, player_updated, player_deleted |
 | `overlay_router` | overlay_config_updated |
-| `dota_router` | dota_match_synced |
+| `dota_router` | dota_gsi_update (on channel "gsi") |
 | `tournaments_router` | tournament_created, tournament_updated, tournament_deleted (future) |
 
 **Important:** Always broadcast AFTER commit, not before. The `model_dump()` call converts the Pydantic response to a dict that can be JSON-serialized over WS.

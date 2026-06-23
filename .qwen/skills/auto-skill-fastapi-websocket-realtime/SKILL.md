@@ -29,7 +29,7 @@ This skill implements real-time updates for a FastAPI backend + React frontend u
 - Score/timer update → broadcast `score_updated/timer_updated` to `match:<id>` and `tournament:<id>`
 - Player stats create/update/delete → broadcast `player_created/updated/deleted` to `match:<id>`
 - Overlay config update → broadcast `overlay_config_updated` to `match:<id>`
-- Dota sync → broadcast `dota_match_synced` to `match:<id>` and `tournament:<id>`
+- Dota GSI → broadcast `dota_gsi_update` to channel `"gsi"` (not match/tournament channels)
 
 Register in `main.py`:
 ```python

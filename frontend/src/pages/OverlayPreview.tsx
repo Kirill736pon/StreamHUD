@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
   getOverlayRequest,
+  getGsiStatusRequest,
   type BackendMatch,
   type BackendPlayerStats,
+  type GsiStatus,
   type HudMode,
   type HudStatsMode,
   type HudTheme,
@@ -459,6 +461,8 @@ function OverlayPreview() {
     readHudSettings(apiMatchId)
   );
   const [errorMessage, setErrorMessage] = useState("");
+  const [gsiNickname, setGsiNickname] = useState<string | null>(null);
+  const [gsiConnected, setGsiConnected] = useState(false);
 
   // Initial load
   useEffect(() => {
@@ -498,9 +502,23 @@ function OverlayPreview() {
 
   // WebSocket: subscribe to match channel for real-time overlay updates
   useEffect(() => {
-    const channel = `match:${apiMatchId}`;
+    const matchChannel = `match:${apiMatchId}`;
+    const gsiChannel = "gsi";
 
-    subscribe(channel);
+    subscribe(matchChannel);
+    subscribe(gsiChannel);
+
+    // Initial GSI status check
+    getGsiStatusRequest()
+      .then((status: GsiStatus) => {
+        setGsiConnected(status.connected);
+        if (status.nickname) {
+          setGsiNickname(status.nickname);
+        }
+      })
+      .catch(() => {
+        setGsiConnected(false);
+      });
 
     const handleOverlayUpdate = async () => {
       try {
@@ -548,11 +566,17 @@ function OverlayPreview() {
       handleOverlayUpdate();
     };
 
+    const handleGsiUpdate = (msg: { data: unknown }) => {
+      const payload = msg.data as { nickname: string | null; connected: boolean };
+      setGsiNickname(payload.nickname);
+      setGsiConnected(payload.connected);
+    };
+
     addListener("overlay_config_updated", handleOverlayConfigUpdated);
     addListener("score_updated", handleMatchUpdate);
     addListener("timer_updated", handleMatchUpdate);
     addListener("match_updated", handleMatchUpdate);
-    addListener("dota_match_synced", handleMatchUpdate);
+    addListener("dota_gsi_update", handleGsiUpdate);
     addListener("player_created", handlePlayerUpdate);
     addListener("player_updated", handlePlayerUpdate);
     addListener("player_deleted", handlePlayerUpdate);
@@ -560,17 +584,33 @@ function OverlayPreview() {
     // Fallback: periodic refresh at slower rate when WS is not connected
     const fallbackInterval = window.setInterval(handleOverlayUpdate, 5000);
 
+    // Periodic GSI status polling
+    const gsiStatusInterval = window.setInterval(() => {
+      getGsiStatusRequest()
+        .then((status: GsiStatus) => {
+          setGsiConnected(status.connected);
+          if (status.nickname && !gsiNickname) {
+            setGsiNickname(status.nickname);
+          }
+        })
+        .catch(() => {
+          setGsiConnected(false);
+        });
+    }, 10000);
+
     return () => {
-      unsubscribe(channel);
+      unsubscribe(matchChannel);
+      unsubscribe(gsiChannel);
       removeListener("overlay_config_updated", handleOverlayConfigUpdated);
       removeListener("score_updated", handleMatchUpdate);
       removeListener("timer_updated", handleMatchUpdate);
       removeListener("match_updated", handleMatchUpdate);
-      removeListener("dota_match_synced", handleMatchUpdate);
+      removeListener("dota_gsi_update", handleGsiUpdate);
       removeListener("player_created", handlePlayerUpdate);
       removeListener("player_updated", handlePlayerUpdate);
       removeListener("player_deleted", handlePlayerUpdate);
       window.clearInterval(fallbackInterval);
+      window.clearInterval(gsiStatusInterval);
     };
   }, [apiMatchId, subscribe, unsubscribe, addListener, removeListener]);
 
@@ -611,10 +651,13 @@ function OverlayPreview() {
 
       {focusedPlayer && (
         <section className="ingame-player-panel">
-          <div className="ingame-player-name">{focusedPlayer.nickname}</div>
+          <div className="ingame-player-name">
+            {gsiNickname || focusedPlayer.nickname}
+            <span className={`gsi-status-dot ${gsiConnected ? "gsi-connected" : "gsi-disconnected"}`} />
+          </div>
           <CameraFrame
             cameraUrl={focusedPlayer.cameraUrl}
-            label={focusedPlayer.nickname}
+            label={gsiNickname || focusedPlayer.nickname}
             disabled={!settings.showWebcams}
           />
         </section>
@@ -640,7 +683,7 @@ function OverlayPreview() {
           <div className="player-popup-logo">{getInitials(focusedPlayer.team)}</div>
 
           <div className="player-popup-identity">
-            <h1>{focusedPlayer.nickname}</h1>
+            <h1>{gsiNickname || focusedPlayer.nickname}</h1>
             <span>{focusedPlayer.team}</span>
             <small>{focusedPlayer.role}</small>
           </div>

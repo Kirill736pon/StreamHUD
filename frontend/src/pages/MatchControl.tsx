@@ -7,6 +7,7 @@ import {
   getGameStateRequest,
   getOverlayConfigRequest,
   getPlayersRequest,
+  getGsiStatusRequest,
   type MatchStatus,
   updateOverlayConfigRequest,
   updateMatchRequest,
@@ -19,7 +20,7 @@ import {
   type OverlayConfig,
   type PlayerStatsCreatePayload,
   updatePlayerStatsRequest,
-  syncDotaMatchRequest,
+  type GsiStatus,
 } from "../api/client";
 import { useWebSocket } from "../context/WebSocketContext";
 import "./MatchControl.css";
@@ -288,9 +289,8 @@ function MatchControl() {
   const [backendMessage, setBackendMessage] = useState("");
   const [isSavingMatchState, setIsSavingMatchState] = useState(false);
 
-  // Dota sync state
-  const [dotaMatchIdInput, setDotaMatchIdInput] = useState("");
-  const [isDotaSyncing, setIsDotaSyncing] = useState(false);
+  const [gsiConnected, setGsiConnected] = useState(false);
+  const [gsiNickname, setGsiNickname] = useState<string | null>(null);
 
   const [homeCameraUrl, setHomeCameraUrl] = useState("");
   const [awayCameraUrl, setAwayCameraUrl] = useState("");
@@ -507,10 +507,10 @@ function MatchControl() {
       }
     };
 
-    const handleDotaSynced = (msg: { data: unknown }) => {
-      const syncedMatch = msg.data as BackendMatch;
-      applyMatchState(syncedMatch);
-      setBackendMessage("Dota 2 match synced via real-time");
+    const handleGsiUpdate = (msg: { data: unknown }) => {
+      const payload = msg.data as { nickname: string | null; connected: boolean };
+      setGsiNickname(payload.nickname);
+      setGsiConnected(payload.connected);
     };
 
     addListener("score_updated", handleRemoteScoreUpdate);
@@ -519,7 +519,7 @@ function MatchControl() {
     addListener("player_created", handleRemotePlayerUpdate);
     addListener("player_updated", handleRemotePlayerUpdate);
     addListener("player_deleted", handleRemotePlayerUpdate);
-    addListener("dota_match_synced", handleDotaSynced);
+    addListener("dota_gsi_update", handleGsiUpdate);
 
     return () => {
       unsubscribe(channel);
@@ -529,13 +529,44 @@ function MatchControl() {
       removeListener("player_created", handleRemotePlayerUpdate);
       removeListener("player_updated", handleRemotePlayerUpdate);
       removeListener("player_deleted", handleRemotePlayerUpdate);
-      removeListener("dota_match_synced", handleDotaSynced);
+      removeListener("dota_gsi_update", handleGsiUpdate);
     };
   }, [apiMatchId, applyMatchState, subscribe, unsubscribe, addListener, removeListener]);
 
   useEffect(() => {
     timerSecondsRef.current = timerSeconds;
   }, [timerSeconds]);
+
+  // GSI status polling
+  useEffect(() => {
+    getGsiStatusRequest()
+      .then((status: GsiStatus) => {
+        setGsiConnected(status.connected);
+        if (status.nickname) {
+          setGsiNickname(status.nickname);
+        }
+      })
+      .catch(() => {
+        setGsiConnected(false);
+      });
+
+    const intervalId = window.setInterval(() => {
+      getGsiStatusRequest()
+        .then((status: GsiStatus) => {
+          setGsiConnected(status.connected);
+          if (status.nickname && !gsiNickname) {
+            setGsiNickname(status.nickname);
+          }
+        })
+        .catch(() => {
+          setGsiConnected(false);
+        });
+    }, 10000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [gsiNickname]);
 
   useEffect(() => {
     if (matchStatus !== "live") {
@@ -1664,65 +1695,18 @@ function MatchControl() {
         </div>
       </section>
 
-      <section className="dota-sync-panel">
-        <div className="dota-sync-header">
-          <h2>Dota 2 — Sync from OpenDota</h2>
-          <p>Paste a Dota 2 match ID from OpenDota to auto-pull stats (kills, deaths, assists, GPM, heroes, etc.)</p>
+      <section className="gsi-status-panel">
+        <div className="gsi-status-header">
+          <h2>Dota 2 — GSI Live Connection</h2>
+          <p>
+            Place <code>gamestate_integration_streamhud.cfg</code> in Dota 2 cfg folder.
+            The HUD overlay will receive the player nickname in real-time.
+          </p>
         </div>
-
-        <div className="dota-sync-form">
-          <label>
-            Dota 2 Match ID
-            <input
-              type="number"
-              value={dotaMatchIdInput}
-              onChange={(event) => setDotaMatchIdInput(event.target.value)}
-              placeholder="e.g. 7890123456"
-              disabled={isDotaSyncing}
-            />
-          </label>
-
-          <button
-            type="button"
-            className="dota-sync-button"
-            onClick={async () => {
-              if (!dotaMatchIdInput.trim()) {
-                setBackendMessage("Введите Dota 2 Match ID");
-                return;
-              }
-
-              setIsDotaSyncing(true);
-              setBackendMessage("");
-
-              try {
-                const syncedMatch = await syncDotaMatchRequest(
-                  Number(dotaMatchIdInput.trim()),
-                  tournamentId || undefined,
-                  homeTeam,
-                  awayTeam
-                );
-                applyMatchState(syncedMatch);
-
-                const loadedPlayers = await getPlayersRequest(apiMatchId);
-                setPlayers(loadedPlayers.map(playerToDraft));
-
-                setBackendMessage(
-                  `Dota 2 match ${dotaMatchIdInput} synced! Standings updated in real-time.`
-                );
-              } catch (error) {
-                setBackendMessage(
-                  error instanceof Error
-                    ? `Dota sync failed: ${error.message}`
-                    : "Не удалось синхронизировать Dota 2 матч"
-                );
-              } finally {
-                setIsDotaSyncing(false);
-              }
-            }}
-            disabled={isDotaSyncing || !dotaMatchIdInput.trim()}
-          >
-            {isDotaSyncing ? "Syncing..." : "Sync Match"}
-          </button>
+        <div className="gsi-status-info">
+          <span className={`gsi-status-dot ${gsiConnected ? "gsi-connected" : "gsi-disconnected"}`} />
+          <strong>{gsiConnected ? "Connected" : "Disconnected"}</strong>
+          {gsiNickname && <span className="gsi-nickname-label">Player: <strong>{gsiNickname}</strong></span>}
         </div>
       </section>
 

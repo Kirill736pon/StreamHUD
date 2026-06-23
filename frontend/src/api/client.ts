@@ -420,37 +420,54 @@ export function generateDemoBracketRequest(tournamentId: string) {
   );
 }
 
-// --- Dota 2 Integration --- //
+// --- Dota 2 GSI (Game State Integration) --- //
 
-export type DotaHeroMap = Record<number, string>;
+export type GsiProvider = {
+  name: string;
+  appid: number;
+  version: number;
+  steamid: string;
+};
 
-export function syncDotaMatchRequest(
-  dotaMatchId: number,
-  tournamentId?: string,
-  homeTeamName?: string,
-  awayTeamName?: string
-) {
-  const params = new URLSearchParams({ dota_match_id: String(dotaMatchId) });
-  if (tournamentId) params.set("tournament_id", tournamentId);
-  if (homeTeamName) params.set("home_team_name", homeTeamName);
-  if (awayTeamName) params.set("away_team_name", awayTeamName);
-  return request<BackendMatch>(`/api/dota/sync-match?${params.toString()}`, {
-    method: "POST",
-  });
+export type GsiMap = {
+  game_state?: string;
+  clock_time?: number;
+  radiant_score?: number;
+  dire_score?: number;
+  customgamename?: string;
+};
+
+export type GsiPlayer = {
+  name?: string;
+  steamid?: string;
+  team?: string;
+  gold?: number;
+};
+
+export type GsiHero = {
+  name?: string;
+  level?: number;
+  alive?: boolean;
+  health?: number;
+  max_health?: number;
+};
+
+export type GsiState = {
+  provider?: GsiProvider;
+  map?: GsiMap;
+  player?: GsiPlayer;
+  hero?: GsiHero;
+};
+
+export type GsiStatus = {
+  connected: boolean;
+  nickname: string | null;
+};
+
+export function getGsiStateRequest() {
+  return request<GsiState>("/api/dota/gsi/state");
 }
 
-export function getDotaHeroesRequest() {
-  return request<DotaHeroMap>("/api/dota/heroes");
-}
-
-export function previewDotaMatchRequest(dotaMatchId: number) {
-  return request<Record<string, unknown>>(
-    `/api/dota/match/${dotaMatchId}/preview`
-  );
-}
-
-export function getPlayerRecentMatchesRequest(accountId: number) {
-  return request<Record<string, unknown>[]>(
-    `/api/dota/player/${accountId}/recent-matches`
-  );
+export function getGsiStatusRequest() {
+  return request<GsiStatus>("/api/dota/gsi/status");
 }
