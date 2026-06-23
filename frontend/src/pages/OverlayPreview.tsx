@@ -514,46 +514,16 @@ function OverlayPreview() {
     direPlayers[0];
 
   const renderFullHud = () => (
-    <>
-      <header className="hud-topline">
-        <div className="hud-team hud-team-radiant">
-          <div className="hud-logo">{getInitials(match.home_team)}</div>
-          <strong>{match.home_team}</strong>
-        </div>
-
-        <div className="hud-score-core">
-          <span>{match.home_score}</span>
-          <div>
-            <strong>{formatTimer(match.timer_seconds)}</strong>
-            <small>{getStatusLabel(match.status)}</small>
-          </div>
-          <span>{match.away_score}</span>
-        </div>
-
-        <div className="hud-team hud-team-dire">
-          <strong>{match.away_team}</strong>
-          <div className="hud-logo">{getInitials(match.away_team)}</div>
-        </div>
-      </header>
-
-      {focusedPlayer && (
-        <section className="ingame-player-panel">
-          <div className="ingame-player-name">{focusedPlayer.nickname}</div>
-          <CameraFrame
-            cameraUrl={focusedPlayer.cameraUrl}
-            label={focusedPlayer.nickname}
-            disabled={!settings.showWebcams}
-          />
-        </section>
-      )}
-
-      <div className="ingame-team-emblem ingame-team-emblem-home">
-        {getInitials(match.home_team)}
+    <section className="ingame-player-panel">
+      <div className="ingame-player-name">
+        {focusedPlayer?.nickname ?? "Player cam"}
       </div>
-      <div className="ingame-team-emblem ingame-team-emblem-away">
-        {getInitials(match.away_team)}
-      </div>
-    </>
+      <CameraFrame
+        cameraUrl={focusedPlayer?.cameraUrl}
+        label={focusedPlayer?.nickname ?? "Player cam"}
+        disabled={!settings.showWebcams}
+      />
+    </section>
   );
 
   const renderPlayerMode = () => {
