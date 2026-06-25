@@ -23,6 +23,8 @@ import {
   type PlayerStatsCreatePayload,
   updatePlayerStatsRequest,
   type GsiStatus,
+  type GsiHeroSlot,
+  type GsiPlayer,
   type GsiState,
   type GsiObservedPlayer,
   type GsiDebugSnapshot,
@@ -225,14 +227,76 @@ function parseGsiPlayerSlotKey(slotKey: string) {
   return match ? Number(match[0]) : null;
 }
 
+function isSpectatorHeroStructure(hero?: GsiHero): boolean {
+  if (!hero || typeof hero !== "object") return false;
+  return "team2" in hero || "team3" in hero;
+}
+
+function findSelectedSpectatorPlayer(state?: GsiState | null): GsiPlayer | null {
+  if (!state) return null;
+
+  const hero = state.hero;
+  if (!isSpectatorHeroStructure(hero)) return null;
+
+  const teams = ["team2", "team3"] as const;
+  const playerNode = state.player ?? {};
+
+  for (const team of teams) {
+    const teamHeroes = (hero as Record<string, Record<string, GsiHeroSlot>>)[team];
+    if (!teamHeroes || typeof teamHeroes !== "object") continue;
+
+    for (const [slotKey, slotHero] of Object.entries(teamHeroes)) {
+      if (!slotHero || typeof slotHero !== "object") continue;
+
+      if (slotHero.selected_unit === true) {
+        const teamPlayers = (playerNode as Record<string, Record<string, GsiPlayer>>)[team];
+        const slotPlayer =
+          teamPlayers && typeof teamPlayers === "object"
+            ? (teamPlayers[slotKey] ?? {})
+            : {};
+
+        const teamLabel = normalizeGsiTeam(team);
+        const slotNumber = parseGsiPlayerSlotKey(slotKey);
+
+        return {
+          name: slotPlayer.name ?? undefined,
+          steamid: slotPlayer.steamid ?? undefined,
+          accountid: slotPlayer.accountid ?? undefined,
+          team: teamLabel,
+          team_name: teamLabel,
+          player_slot: slotNumber ?? undefined,
+          slot: slotNumber ?? undefined,
+          hero_id: slotHero.id ?? undefined,
+          hero_name: slotHero.name ?? undefined,
+          kills: slotPlayer.kills ?? undefined,
+          deaths: slotPlayer.deaths ?? undefined,
+          assists: slotPlayer.assists ?? undefined,
+          net_worth: slotPlayer.net_worth ?? slotPlayer.gold ?? undefined,
+          last_hits: slotPlayer.last_hits ?? undefined,
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
 function getObservedGsiPlayer(state?: GsiState | null) {
+  // Spectator mode: find the selected_unit player in team-based structure.
+  const selected = findSelectedSpectatorPlayer(state);
+  if (selected) return selected;
+
+  // Player mode or fallback: flat allplayers structure.
   const players = Object.entries(state?.allplayers ?? {});
-  const currentHeroName = normalizeHeroToken(state?.hero?.name);
-  const currentHeroId = state?.hero?.id;
-  const currentSlot = state?.player?.player_slot ?? state?.player?.slot ?? null;
+  const currentHeroName = normalizeHeroToken(
+    isSpectatorHeroStructure(state?.hero) ? undefined : state?.hero?.name
+  );
+  const currentHeroId = isSpectatorHeroStructure(state?.hero) ? undefined : state?.hero?.id;
+  const flatPlayer = state?.player as GsiPlayer | undefined;
+  const currentSlot = flatPlayer?.player_slot ?? flatPlayer?.slot ?? null;
 
   if (players.length === 0) {
-    return state?.player ?? null;
+    return flatPlayer ?? null;
   }
 
   const byHero = players.find(([, player]) => {
@@ -258,7 +322,7 @@ function getObservedGsiPlayer(state?: GsiState | null) {
 
   if (bySlot) return bySlot[1];
 
-  return state?.player ?? null;
+  return flatPlayer ?? null;
 }
 
 function getGsiNicknameFromState(state?: GsiState | null) {
