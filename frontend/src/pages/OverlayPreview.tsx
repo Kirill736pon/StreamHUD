@@ -635,55 +635,70 @@ function createHudPlayers(
   return { radiantPlayers, direPlayers };
 }
 
-function CameraFrame({
-  cameraUrl,
-  label,
+function PreloadedCameraPool({
+  urls,
+  activeUrl,
   disabled,
 }: {
-  cameraUrl?: string;
-  label: string;
+  urls: string[];
+  activeUrl?: string;
   disabled?: boolean;
 }) {
   if (disabled) {
     return (
       <div className="hud-camera-placeholder">
-        <span>{label}</span>
+        <span>Player cam</span>
         <strong>КАМЕРА СКРЫТА</strong>
       </div>
     );
   }
 
-  if (!cameraUrl) {
+  if (urls.length === 0) {
     return (
       <div className="hud-camera-placeholder">
-        <span>{label}</span>
+        <span>Player cam</span>
         <strong>КАМЕРА ВЫКЛЮЧЕНА</strong>
       </div>
     );
   }
 
-  const isVideoFile = /\.(mp4|webm|ogg)(\?.*)?$/i.test(cameraUrl);
-
-  if (isVideoFile) {
-    return (
-      <video
-        className="hud-camera"
-        src={cameraUrl}
-        autoPlay
-        muted
-        loop
-        playsInline
-      />
-    );
-  }
+  // Include activeUrl even if it's not in the preloaded list (fallback for new URLs)
+  const allUrls = activeUrl && !urls.includes(activeUrl)
+    ? [...urls, activeUrl]
+    : urls;
 
   return (
-    <iframe
-      className="hud-camera"
-      src={cameraUrl}
-      title={`Камера ${label}`}
-      allow="camera; microphone; autoplay; fullscreen"
-    />
+    <div className="hud-camera-pool">
+      {allUrls.map((url) => {
+        const isActive = url === activeUrl;
+        const isVideoFile = /\.(mp4|webm|ogg)(\?.*)?$/i.test(url);
+
+        return (
+          <div
+            key={url}
+            className={`hud-camera-pool-layer ${isActive ? "hud-camera-pool-layer--active" : "hud-camera-pool-layer--hidden"}`}
+          >
+            {isVideoFile ? (
+              <video
+                className="hud-camera"
+                src={url}
+                autoPlay
+                muted
+                loop
+                playsInline
+              />
+            ) : (
+              <iframe
+                className="hud-camera"
+                src={url}
+                title={`Камера ${url}`}
+                allow="camera; microphone; autoplay; fullscreen"
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -961,15 +976,29 @@ function OverlayPreview() {
         settings.playerCameraUrls[settings.selectedPlayerId]) ||
     undefined;
 
+  const allCameraUrls = useMemo(() => {
+    const urls = new Set<string>();
+    for (const p of allPlayers) {
+      if (p.cameraUrl) urls.add(p.cameraUrl);
+    }
+    if (gsiPlayer?.cameraUrl) urls.add(gsiPlayer.cameraUrl);
+    if (settings.homeCameraUrl) urls.add(settings.homeCameraUrl);
+    if (settings.awayCameraUrl) urls.add(settings.awayCameraUrl);
+    for (const url of Object.values(settings.playerCameraUrls)) {
+      if (url) urls.add(url);
+    }
+    return [...urls];
+  }, [allPlayers, gsiPlayer, settings]);
+
   const renderFullHud = () => (
     <section className="ingame-player-panel">
       <div className="ingame-player-name">
         <span>{activeNickname}</span>
         <i className={`gsi-status-dot ${gsiConnected ? "gsi-connected" : "gsi-disconnected"}`} />
       </div>
-      <CameraFrame
-        cameraUrl={activeCameraUrl}
-        label={activeNickname}
+      <PreloadedCameraPool
+        urls={allCameraUrls}
+        activeUrl={activeCameraUrl}
         disabled={!settings.showWebcams}
       />
     </section>

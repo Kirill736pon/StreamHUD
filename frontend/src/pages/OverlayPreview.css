@@ -308,6 +308,30 @@
   box-shadow: 0 0 18px rgba(0, 245, 200, 0.2);
 }
 
+.hud-camera-pool {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+}
+
+.hud-camera-pool-layer {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.15s ease;
+}
+
+.hud-camera-pool-layer--hidden {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hud-camera-pool-layer--active {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .ingame-team-emblem {
   position: absolute;
   bottom: 46px;
