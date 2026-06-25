@@ -122,7 +122,8 @@
 .tournament-overlay-round-title span,
 .tournament-overlay-card-head span,
 .tournament-overlay-schedule-time span,
-.tournament-overlay-schedule-status {
+.tournament-overlay-schedule-status span,
+.tournament-overlay-standings-head span {
   color: rgba(255, 255, 255, 0.62);
   font-size: clamp(10px, 0.9vw, 14px);
   font-weight: 950;
@@ -320,13 +321,26 @@
   text-align: center;
 }
 
+.tournament-overlay-schedule-teams .schedule-team-winner span,
+.tournament-overlay-schedule-teams .schedule-team-winner i {
+  color: #00f5c8;
+}
+
 .tournament-overlay-schedule-status {
+  display: grid;
+  gap: 3px;
   justify-self: end;
   min-width: 112px;
   padding: 10px 14px;
   background: rgba(255, 255, 255, 0.08);
   color: #ffffff;
   text-align: center;
+}
+
+.tournament-overlay-schedule-status strong {
+  color: #ffffff;
+  font-size: clamp(17px, 1.5vw, 27px);
+  font-weight: 950;
 }
 
 .tournament-overlay-schedule-status.status-live {
@@ -337,6 +351,77 @@
 .tournament-overlay-schedule-status.status-finished {
   background: rgba(150, 85, 255, 0.18);
   color: #c7adff;
+}
+
+.tournament-overlay-standings {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: clamp(12px, 1.4vh, 20px);
+  max-width: min(1280px, 100%);
+}
+
+.tournament-overlay-standings-head,
+.tournament-overlay-standing-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 90px 90px 120px;
+  align-items: center;
+  gap: clamp(12px, 1.3vw, 22px);
+}
+
+.tournament-overlay-standings-head {
+  min-height: 62px;
+  padding: 0 clamp(18px, 2vw, 34px);
+  background: rgba(6, 12, 18, 0.82);
+  border-bottom: 2px solid rgba(0, 245, 200, 0.88);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 24px) 100%, 18px 100%);
+}
+
+.tournament-overlay-standings-head strong {
+  color: #ffffff;
+  font-size: clamp(15px, 1.2vw, 20px);
+  font-weight: 950;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.tournament-overlay-standing-row {
+  min-height: clamp(72px, 8.2vh, 108px);
+  padding: 0 clamp(18px, 2vw, 34px);
+  background:
+    linear-gradient(135deg, rgba(0, 245, 200, 0.1), transparent 34%),
+    linear-gradient(180deg, rgba(8, 16, 24, 0.94), rgba(4, 9, 15, 0.9));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-left: 3px solid rgba(0, 245, 200, 0.95);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 20px 36px rgba(0, 0, 0, 0.34);
+}
+
+.tournament-overlay-standing-row span {
+  color: rgba(255, 255, 255, 0.74);
+  font-size: clamp(18px, 1.55vw, 30px);
+  font-weight: 950;
+  text-align: center;
+}
+
+.tournament-overlay-standing-row strong {
+  overflow: hidden;
+  color: #ffffff;
+  font-size: clamp(22px, 2.1vw, 40px);
+  font-weight: 950;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tournament-overlay-standing-row:first-of-type {
+  border-left-color: #ffcf75;
+}
+
+.tournament-overlay-standing-row:first-of-type strong,
+.tournament-overlay-standing-row:first-of-type span {
+  color: #ffcf75;
 }
 
 .tournament-overlay-empty {
@@ -375,5 +460,12 @@
 
   .tournament-overlay-schedule-teams {
     grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+  }
+
+  .tournament-overlay-standings-head,
+  .tournament-overlay-standing-row {
+    grid-template-columns: 42px minmax(0, 1fr) 52px 52px 64px;
+    gap: 10px;
+    padding: 0 14px;
   }
 }

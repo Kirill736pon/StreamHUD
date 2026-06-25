@@ -1325,6 +1325,102 @@
   color: #f4f8ff;
 }
 
+.gsi-debug-panel {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid rgba(0, 209, 255, 0.18);
+  border-radius: 10px;
+  background: rgba(2, 8, 18, 0.42);
+}
+
+.gsi-debug-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gsi-debug-header span,
+.gsi-debug-players > span {
+  color: #0fdcff;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.gsi-debug-header a {
+  color: #7de9ff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.gsi-debug-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.gsi-debug-grid > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid rgba(0, 209, 255, 0.14);
+  border-radius: 9px;
+  background: rgba(4, 18, 37, 0.52);
+}
+
+.gsi-debug-grid span {
+  color: rgba(226, 233, 245, 0.55);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.gsi-debug-grid strong {
+  overflow: hidden;
+  color: #f4f8ff;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gsi-debug-grid small {
+  overflow: hidden;
+  color: rgba(226, 233, 245, 0.58);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gsi-debug-players {
+  display: grid;
+  gap: 8px;
+}
+
+.gsi-debug-players > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gsi-debug-players code {
+  max-width: 260px;
+  overflow: hidden;
+  padding: 5px 7px;
+  border: 1px solid rgba(0, 209, 255, 0.16);
+  border-radius: 6px;
+  background: rgba(0, 209, 255, 0.06);
+  color: rgba(244, 248, 255, 0.76);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* WebSocket status indicator */
 .ws-status {
   font-size: 11px;
@@ -1334,4 +1430,15 @@
 
 .ws-status .reconnecting {
   color: #8b9dc3;
+}
+
+@media (max-width: 760px) {
+  .gsi-status-info {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .gsi-debug-grid {
+    grid-template-columns: 1fr;
+  }
 }

@@ -37,8 +37,10 @@ async def gsi_webhook(request: Request):
     payload = {
         "nickname": nickname,
         "connected": gsi_service.is_connected(),
+        "observed_player": gsi_service.get_observed_player(),
         "state": state,
     }
+    gsi_service.record_outgoing_payload(payload)
 
     await ws_manager.broadcast_to_channel("gsi", "dota_gsi_update", payload)
 
@@ -57,4 +59,12 @@ async def get_gsi_status():
     return {
         "connected": gsi_service.is_connected(),
         "nickname": gsi_service.get_nickname(),
+        "observed_player": gsi_service.get_observed_player(),
+        "state": gsi_service.get_state(),
     }
+
+
+@router.get("/gsi/debug")
+async def get_gsi_debug():
+    """Return compact diagnostics for the latest Dota 2 GSI update."""
+    return gsi_service.get_debug_snapshot()

@@ -9,12 +9,18 @@ import {
   type ReactNode,
 } from "react";
 
-const WS_URL = import.meta.env.VITE_WS_URL ?? `ws://localhost:8000/ws`;
+function getDefaultWsUrl() {
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${protocol}//${window.location.host}/ws`;
+}
+
+const WS_URL = import.meta.env.VITE_WS_URL ?? getDefaultWsUrl();
 
 type WsEventType =
   | "match_created"
   | "match_updated"
   | "match_deleted"
+  | "bracket_updated"
   | "score_updated"
   | "timer_updated"
   | "player_created"

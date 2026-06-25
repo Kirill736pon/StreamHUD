@@ -423,6 +423,23 @@ export function generateDemoBracketRequest(tournamentId: string) {
   );
 }
 
+export function assignMatchToBracketRequest(
+  tournamentId: string,
+  matchId: string,
+  slotKey: string
+) {
+  return request<TournamentBracketData>(
+    `/api/tournaments/${tournamentId}/bracket/assign`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        match_id: matchId,
+        slot_key: slotKey,
+      }),
+    }
+  );
+}
+
 // --- Dota 2 GSI (Game State Integration) --- //
 
 export type GsiProvider = {
@@ -443,12 +460,27 @@ export type GsiMap = {
 export type GsiPlayer = {
   name?: string;
   steamid?: string;
+  accountid?: string;
   team?: string;
+  team_name?: string;
+  hero_name?: string;
+  hero_id?: number;
   gold?: number;
+  kills?: number;
+  deaths?: number;
+  assists?: number;
+  last_hits?: number;
+  denies?: number;
+  net_worth?: number;
+  gpm?: number;
+  xpm?: number;
+  player_slot?: number;
+  slot?: number;
 };
 
 export type GsiHero = {
   name?: string;
+  id?: number;
   level?: number;
   alive?: boolean;
   health?: number;
@@ -460,11 +492,65 @@ export type GsiState = {
   map?: GsiMap;
   player?: GsiPlayer;
   hero?: GsiHero;
+  allplayers?: Record<string, GsiPlayer>;
+};
+
+export type GsiObservedPlayer = {
+  nickname?: string | null;
+  steamid?: string | null;
+  accountid?: string | null;
+  team?: string | null;
+  player_slot?: number | null;
+  hero_id?: number | null;
+  hero_name?: string | null;
+  kills?: number | null;
+  deaths?: number | null;
+  assists?: number | null;
+  net_worth?: number | null;
+  last_hits?: number | null;
 };
 
 export type GsiStatus = {
   connected: boolean;
   nickname: string | null;
+  observed_player?: GsiObservedPlayer;
+  state?: GsiState;
+};
+
+export type GsiDebugPlayerSummary = {
+  key?: string;
+  name?: string;
+  team?: string;
+  slot?: number | null;
+  hero_id?: number | null;
+  hero_name?: string | null;
+};
+
+export type GsiDebugStateSummary = {
+  keys?: string[];
+  provider?: Partial<GsiProvider>;
+  map?: Partial<GsiMap> & {
+    name?: string;
+    matchid?: string;
+  };
+  top_level_player?: Partial<GsiPlayer>;
+  top_level_hero?: Partial<GsiHero>;
+  allplayers_count?: number;
+  allplayers?: GsiDebugPlayerSummary[];
+};
+
+export type GsiDebugSnapshot = {
+  connected: boolean;
+  last_update_ts?: number | null;
+  seconds_since_update?: number | null;
+  incoming_payload?: GsiDebugStateSummary;
+  outgoing_payload?: {
+    nickname?: string | null;
+    connected?: boolean;
+    observed_player?: GsiObservedPlayer;
+    state?: GsiDebugStateSummary;
+  };
+  current_state?: GsiDebugStateSummary;
 };
 
 export function getGsiStateRequest() {
@@ -473,4 +559,8 @@ export function getGsiStateRequest() {
 
 export function getGsiStatusRequest() {
   return request<GsiStatus>("/api/dota/gsi/status");
+}
+
+export function getGsiDebugRequest() {
+  return request<GsiDebugSnapshot>("/api/dota/gsi/debug");
 }

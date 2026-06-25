@@ -39,6 +39,11 @@ type BracketSlotContext = {
   bracketOrder: number;
 };
 
+type TournamentWsMessage = {
+  channel?: string;
+  data: unknown;
+};
+
 const DEFAULT_MATCH_FORM: MatchFormState = {
   homeTeam: "",
   awayTeam: "",
@@ -102,6 +107,18 @@ function isPlaceholderTeam(teamName?: string | null) {
 
 function isPlaceholderMatch(match: BackendMatch) {
   return isPlaceholderTeam(match.home_team) || isPlaceholderTeam(match.away_team);
+}
+
+function upsertMatch(matches: BackendMatch[], updatedMatch: BackendMatch) {
+  const exists = matches.some((match) => match.id === updatedMatch.id);
+
+  if (!exists) {
+    return [...matches, updatedMatch];
+  }
+
+  return matches.map((match) =>
+    match.id === updatedMatch.id ? updatedMatch : match
+  );
 }
 
 function MatchCard({ match }: { match: BackendMatch }) {
@@ -248,29 +265,66 @@ function MatchList() {
 
     setWsStatus(isConnected ? "WS connected" : "WS reconnecting...");
 
-    const handleMatchCreated = (msg: { data: unknown }) => {
+    const isCurrentTournamentMessage = (msg: TournamentWsMessage) =>
+      !msg.channel || msg.channel === channel;
+
+    const refreshTournamentData = () => {
+      void reloadPageData()
+        .then(() => setPageError(""))
+        .catch(() => setPageError("Не удалось обновить данные турнира"));
+    };
+
+    const handleMatchCreated = (msg: TournamentWsMessage) => {
+      if (!isCurrentTournamentMessage(msg)) {
+        return;
+      }
+
       const newMatch = msg.data as BackendMatch;
-      setMatches((current) => [...current, newMatch]);
-      setBracketData(null);
+      setMatches((current) => upsertMatch(current, newMatch));
+      refreshTournamentData();
     };
 
-    const handleMatchUpdated = (msg: { data: unknown }) => {
+    const handleMatchUpdated = (msg: TournamentWsMessage) => {
+      if (!isCurrentTournamentMessage(msg)) {
+        return;
+      }
+
       const updatedMatch = msg.data as BackendMatch;
-      setMatches((current) =>
-        current.map((m) => m.id === updatedMatch.id ? updatedMatch : m)
-      );
+      setMatches((current) => upsertMatch(current, updatedMatch));
+      refreshTournamentData();
     };
 
-    const handleMatchDeleted = (msg: { data: unknown }) => {
-      const deletedId = (msg.data as { id: string }).id;
+    const handleMatchDeleted = (msg: TournamentWsMessage) => {
+      if (!isCurrentTournamentMessage(msg)) {
+        return;
+      }
+
+      const deletedId = (msg.data as { id?: string }).id;
+      if (!deletedId) {
+        return;
+      }
+
       setMatches((current) => current.filter((m) => m.id !== deletedId));
+      refreshTournamentData();
     };
 
-    const handleScoreUpdated = (msg: { data: unknown }) => {
+    const handleScoreUpdated = (msg: TournamentWsMessage) => {
+      if (!isCurrentTournamentMessage(msg)) {
+        return;
+      }
+
       const updatedMatch = msg.data as BackendMatch;
-      setMatches((current) =>
-        current.map((m) => m.id === updatedMatch.id ? updatedMatch : m)
-      );
+      setMatches((current) => upsertMatch(current, updatedMatch));
+      refreshTournamentData();
+    };
+
+    const handleBracketUpdated = (msg: TournamentWsMessage) => {
+      if (!isCurrentTournamentMessage(msg)) {
+        return;
+      }
+
+      setBracketData(msg.data as TournamentBracketData);
+      refreshTournamentData();
     };
 
     addListener("match_created", handleMatchCreated);
@@ -278,6 +332,7 @@ function MatchList() {
     addListener("match_deleted", handleMatchDeleted);
     addListener("score_updated", handleScoreUpdated);
     addListener("timer_updated", handleScoreUpdated);
+    addListener("bracket_updated", handleBracketUpdated);
 
     return () => {
       unsubscribe(channel);
@@ -286,8 +341,17 @@ function MatchList() {
       removeListener("match_deleted", handleMatchDeleted);
       removeListener("score_updated", handleScoreUpdated);
       removeListener("timer_updated", handleScoreUpdated);
+      removeListener("bracket_updated", handleBracketUpdated);
     };
-  }, [tournamentId, subscribe, unsubscribe, addListener, removeListener, isConnected]);
+  }, [
+    tournamentId,
+    subscribe,
+    unsubscribe,
+    addListener,
+    removeListener,
+    isConnected,
+    reloadPageData,
+  ]);
 
   const sortedMatches = useMemo(() => {
     return [...matches]

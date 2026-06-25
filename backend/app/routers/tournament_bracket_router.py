@@ -8,6 +8,7 @@ from app.services.bracket_service import (
     generate_demo_tournament_bracket_response,
     get_or_create_tournament_bracket_response,
 )
+from app.ws_manager import ws_manager
 
 
 router = APIRouter(prefix="/api/tournaments", tags=["tournament bracket"])
@@ -30,11 +31,17 @@ async def assign_match_to_tournament_bracket(
     data: BracketAssignMatch,
     db: AsyncSession = Depends(get_db),
 ):
-    return await assign_existing_match_to_bracket_slot_response(
+    response = await assign_existing_match_to_bracket_slot_response(
         tournament_id=tournament_id,
         data=data,
         db=db,
     )
+
+    await ws_manager.broadcast_to_channel(
+        f"tournament:{tournament_id}", "bracket_updated", response.model_dump()
+    )
+
+    return response
 
 
 @router.post("/{tournament_id}/bracket/demo", response_model=TournamentBracketResponse)
@@ -42,7 +49,13 @@ async def generate_demo_tournament_bracket(
     tournament_id: str,
     db: AsyncSession = Depends(get_db),
 ):
-    return await generate_demo_tournament_bracket_response(
+    response = await generate_demo_tournament_bracket_response(
         tournament_id=tournament_id,
         db=db,
     )
+
+    await ws_manager.broadcast_to_channel(
+        f"tournament:{tournament_id}", "bracket_updated", response.model_dump()
+    )
+
+    return response

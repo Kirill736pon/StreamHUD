@@ -42,6 +42,10 @@ def _to_response(ps: PlayerStats) -> PlayerStatsResponse:
     )
 
 
+def _legacy_stat(value: int | None) -> int:
+    return value if value is not None else 0
+
+
 async def _check_match(match_id: str, db: AsyncSession):
     result = await db.execute(select(Match).where(Match.id == match_id))
     if not result.scalar_one_or_none():
@@ -87,11 +91,11 @@ async def create_player(
         hero_damage=data.hero_damage,
         tower_damage=data.tower_damage,
         hero_healing=data.hero_healing,
-        goals=data.goals,
-        yellow_cards=data.yellow_cards,
-        red_cards=data.red_cards,
-        shots=data.shots,
-        shots_on_target=data.shots_on_target,
+        goals=_legacy_stat(data.goals),
+        yellow_cards=_legacy_stat(data.yellow_cards),
+        red_cards=_legacy_stat(data.red_cards),
+        shots=_legacy_stat(data.shots),
+        shots_on_target=_legacy_stat(data.shots_on_target),
     )
     db.add(stats)
     await db.commit()

@@ -34,6 +34,7 @@ async def init_db():
                     "ADD COLUMN role VARCHAR(50) NOT NULL DEFAULT 'Неизвестно'"
                 )
             )
+            columns.add("role")
 
         # Migrate old "hero" column to "hero_name" + add Dota 2 fields
         if "hero" in columns and "hero_name" not in columns:
@@ -43,6 +44,7 @@ async def init_db():
                     "ADD COLUMN hero_name VARCHAR(80) NOT NULL DEFAULT 'Неизвестно'"
                 )
             )
+            columns.add("hero_name")
             await conn.execute(
                 text("UPDATE player_stats SET hero_name = hero")
             )
@@ -55,6 +57,7 @@ async def init_db():
                     "ADD COLUMN hero_name VARCHAR(80) NOT NULL DEFAULT 'Неизвестно'"
                 )
             )
+            columns.add("hero_name")
 
         if "hero_id" not in columns:
             await conn.execute(
@@ -63,6 +66,7 @@ async def init_db():
                     "ADD COLUMN hero_id INTEGER"
                 )
             )
+            columns.add("hero_id")
 
         if "player_slot" not in columns:
             await conn.execute(
@@ -71,6 +75,7 @@ async def init_db():
                     "ADD COLUMN player_slot INTEGER"
                 )
             )
+            columns.add("player_slot")
 
         if "lane_role" not in columns:
             await conn.execute(
@@ -79,6 +84,7 @@ async def init_db():
                     "ADD COLUMN lane_role INTEGER"
                 )
             )
+            columns.add("lane_role")
 
         if "kills" not in columns:
             await conn.execute(
@@ -87,6 +93,7 @@ async def init_db():
                     "ADD COLUMN kills INTEGER NOT NULL DEFAULT 0"
                 )
             )
+            columns.add("kills")
 
         if "deaths" not in columns:
             await conn.execute(
@@ -95,6 +102,7 @@ async def init_db():
                     "ADD COLUMN deaths INTEGER NOT NULL DEFAULT 0"
                 )
             )
+            columns.add("deaths")
 
         if "level" not in columns:
             await conn.execute(
@@ -103,6 +111,7 @@ async def init_db():
                     "ADD COLUMN level INTEGER"
                 )
             )
+            columns.add("level")
 
         if "gold_per_min" not in columns:
             await conn.execute(
@@ -111,6 +120,7 @@ async def init_db():
                     "ADD COLUMN gold_per_min INTEGER"
                 )
             )
+            columns.add("gold_per_min")
 
         if "xp_per_min" not in columns:
             await conn.execute(
@@ -119,6 +129,7 @@ async def init_db():
                     "ADD COLUMN xp_per_min INTEGER"
                 )
             )
+            columns.add("xp_per_min")
 
         if "net_worth" not in columns:
             await conn.execute(
@@ -127,6 +138,7 @@ async def init_db():
                     "ADD COLUMN net_worth INTEGER"
                 )
             )
+            columns.add("net_worth")
 
         if "last_hits" not in columns:
             await conn.execute(
@@ -135,6 +147,7 @@ async def init_db():
                     "ADD COLUMN last_hits INTEGER"
                 )
             )
+            columns.add("last_hits")
 
         if "denies" not in columns:
             await conn.execute(
@@ -143,6 +156,7 @@ async def init_db():
                     "ADD COLUMN denies INTEGER"
                 )
             )
+            columns.add("denies")
 
         if "hero_damage" not in columns:
             await conn.execute(
@@ -151,6 +165,7 @@ async def init_db():
                     "ADD COLUMN hero_damage INTEGER"
                 )
             )
+            columns.add("hero_damage")
 
         if "tower_damage" not in columns:
             await conn.execute(
@@ -159,6 +174,7 @@ async def init_db():
                     "ADD COLUMN tower_damage INTEGER"
                 )
             )
+            columns.add("tower_damage")
 
         if "hero_healing" not in columns:
             await conn.execute(
@@ -167,6 +183,7 @@ async def init_db():
                     "ADD COLUMN hero_healing INTEGER"
                 )
             )
+            columns.add("hero_healing")
 
         # Match table Dota 2 fields
         result = await conn.execute(text("PRAGMA table_info(matches)"))
