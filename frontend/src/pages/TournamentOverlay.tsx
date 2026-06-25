@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import {
   getTournamentBracketRequest,
+  getTournamentGroupStandingsRequest,
   getTournamentMatchesRequest,
   getTournamentRequest,
   type BackendMatch,
   type BackendTournament,
   type BracketMatch,
+  type GroupStandingRow,
   type TournamentBracketData,
 } from "../api/client";
 import { useWebSocket } from "../context/WebSocketContext";
@@ -18,20 +20,20 @@ type TournamentOverlayProps = {
   mode: OverlayMode;
 };
 
+type OverlayTheme = "cyan" | "violet" | "gold";
+
 type TournamentWsMessage = {
   channel?: string;
   data: unknown;
 };
 
-type StandingRow = {
-  teamName: string;
-  played: number;
-  wins: number;
-  losses: number;
-  scoreFor: number;
-  scoreAgainst: number;
-  scoreDiff: number;
+type StandingGroup = {
+  groupName: string;
+  rows: GroupStandingRow[];
 };
+
+const MOSCOW_TIME_ZONE = "Europe/Moscow";
+const MAX_SCHEDULE_MATCHES = 9;
 
 function getInitials(teamName: string) {
   return (
@@ -48,9 +50,10 @@ function formatDate(value?: string | null) {
   if (!value) return "TBA";
 
   try {
-    return new Intl.DateTimeFormat("en", {
+    return new Intl.DateTimeFormat("ru-RU", {
       day: "2-digit",
       month: "short",
+      timeZone: MOSCOW_TIME_ZONE,
     }).format(new Date(value));
   } catch {
     return "TBA";
@@ -61,9 +64,10 @@ function formatTime(value?: string | null) {
   if (!value) return "TBA";
 
   try {
-    return new Intl.DateTimeFormat("en", {
+    return new Intl.DateTimeFormat("ru-RU", {
       hour: "2-digit",
       minute: "2-digit",
+      timeZone: MOSCOW_TIME_ZONE,
     }).format(new Date(value));
   } catch {
     return "TBA";
@@ -72,9 +76,60 @@ function formatTime(value?: string | null) {
 
 function getStatusLabel(status: string) {
   if (status === "live") return "LIVE";
-  if (status === "paused") return "PAUSED";
-  if (status === "finished") return "FINAL";
-  return "NEXT";
+  if (status === "paused") return "ПАУЗА";
+  if (status === "finished") return "ИТОГ";
+  return "СКОРО";
+}
+
+function getCountdownLabel(status: string) {
+  if (status === "live") return "СЕЙЧАС";
+  if (status === "paused") return "ПАУЗА";
+  if (status === "finished") return "СЧЕТ";
+  return "СТАРТ ЧЕРЕЗ";
+}
+
+function formatCountdown(value: string | null | undefined, now: number, status: string) {
+  if (status === "live") return "В эфире";
+  if (status === "paused") return "Матч на паузе";
+  if (status === "finished") return "Завершен";
+  if (!value) return "TBA";
+
+  const startTime = new Date(value).getTime();
+
+  if (Number.isNaN(startTime)) {
+    return "TBA";
+  }
+
+  const diff = startTime - now;
+
+  if (diff <= 0) {
+    return "Начинается";
+  }
+
+  const totalMinutes = Math.ceil(diff / 60000);
+  const days = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor((totalMinutes % 1440) / 60);
+  const minutes = totalMinutes % 60;
+
+  if (days > 0) {
+    return `${days} д ${hours} ч`;
+  }
+
+  if (hours > 0) {
+    return `${hours} ч ${minutes} мин`;
+  }
+
+  return `${Math.max(minutes, 1)} мин`;
+}
+
+function getOverlayTheme(search: string): OverlayTheme {
+  const theme = new URLSearchParams(search).get("theme");
+
+  if (theme === "violet" || theme === "gold" || theme === "cyan") {
+    return theme;
+  }
+
+  return "cyan";
 }
 
 function getWinner(match: BracketMatch) {
@@ -91,6 +146,28 @@ function isPlaceholderTeam(teamName: string) {
   const normalizedTeamName = teamName.trim().toLowerCase();
 
   return normalizedTeamName === "tbd" || normalizedTeamName.startsWith("winner ");
+}
+
+function TeamLogo({
+  teamName,
+  side = "home",
+  size = "default",
+}: {
+  teamName: string;
+  side?: "home" | "away" | "neutral";
+  size?: "default" | "small";
+}) {
+  const placeholder = isPlaceholderTeam(teamName);
+
+  return (
+    <i
+      className={`tournament-overlay-team-logo tournament-overlay-team-logo-${side} tournament-overlay-team-logo-${size} ${
+        placeholder ? "tournament-overlay-team-logo-placeholder" : ""
+      }`}
+    >
+      {placeholder ? "?" : getInitials(teamName)}
+    </i>
+  );
 }
 
 function isRealMatch(match: Pick<BackendMatch, "home_team" | "away_team">) {
@@ -149,87 +226,28 @@ function sortOverlayMatches(matches: BackendMatch[]) {
   });
 }
 
-function buildStandings(
-  matches: BackendMatch[],
-  bracketData: TournamentBracketData | null
-) {
-  const rowsByTeam = new Map<string, StandingRow>();
+function buildStandingGroups(rows: GroupStandingRow[]): StandingGroup[] {
+  const groups = new Map<string, GroupStandingRow[]>();
 
-  const ensureTeam = (teamName: string) => {
-    if (!teamName || isPlaceholderTeam(teamName)) {
-      return null;
-    }
-
-    if (!rowsByTeam.has(teamName)) {
-      rowsByTeam.set(teamName, {
-        teamName,
-        played: 0,
-        wins: 0,
-        losses: 0,
-        scoreFor: 0,
-        scoreAgainst: 0,
-        scoreDiff: 0,
-      });
-    }
-
-    return rowsByTeam.get(teamName)!;
-  };
-
-  for (const team of bracketData?.teams ?? []) {
-    ensureTeam(team.name);
+  for (const row of rows) {
+    const groupName = row.group_name || "Без группы";
+    groups.set(groupName, [...(groups.get(groupName) ?? []), row]);
   }
 
-  for (const match of matches) {
-    ensureTeam(match.home_team);
-    ensureTeam(match.away_team);
+  return [...groups.entries()]
+    .sort(([firstGroup], [secondGroup]) => firstGroup.localeCompare(secondGroup))
+    .map(([groupName, groupRows]) => ({
+      groupName,
+      rows: [...groupRows].sort((firstRow, secondRow) => {
+        const rankDiff = firstRow.rank - secondRow.rank;
 
-    if (match.status !== "finished" || match.home_score === match.away_score) {
-      continue;
-    }
+        if (rankDiff !== 0) {
+          return rankDiff;
+        }
 
-    const homeRow = ensureTeam(match.home_team);
-    const awayRow = ensureTeam(match.away_team);
-
-    if (!homeRow || !awayRow) {
-      continue;
-    }
-
-    const homeWon = match.home_score > match.away_score;
-
-    homeRow.played += 1;
-    homeRow.scoreFor += match.home_score;
-    homeRow.scoreAgainst += match.away_score;
-    homeRow.scoreDiff = homeRow.scoreFor - homeRow.scoreAgainst;
-
-    awayRow.played += 1;
-    awayRow.scoreFor += match.away_score;
-    awayRow.scoreAgainst += match.home_score;
-    awayRow.scoreDiff = awayRow.scoreFor - awayRow.scoreAgainst;
-
-    if (homeWon) {
-      homeRow.wins += 1;
-      awayRow.losses += 1;
-    } else {
-      awayRow.wins += 1;
-      homeRow.losses += 1;
-    }
-  }
-
-  return [...rowsByTeam.values()].sort((firstTeam, secondTeam) => {
-    const winsDiff = secondTeam.wins - firstTeam.wins;
-
-    if (winsDiff !== 0) {
-      return winsDiff;
-    }
-
-    const scoreDiff = secondTeam.scoreDiff - firstTeam.scoreDiff;
-
-    if (scoreDiff !== 0) {
-      return scoreDiff;
-    }
-
-    return firstTeam.teamName.localeCompare(secondTeam.teamName);
-  });
+        return firstRow.team_name.localeCompare(secondRow.team_name);
+      }),
+    }));
 }
 
 function getRoundShortName(roundName: string) {
@@ -319,91 +337,162 @@ function BracketOverlay({ data }: { data: TournamentBracketData }) {
 function ScheduleMatchCard({
   match,
   index,
+  now,
+  compact,
 }: {
   match: BackendMatch;
   index: number;
+  now: number;
+  compact: boolean;
 }) {
   const showScore =
     match.status === "live" ||
     match.status === "paused" ||
     match.status === "finished";
   const winner = getBackendMatchWinner(match);
+  const startValue = match.start_time || match.created_at;
 
   return (
-    <article className="tournament-overlay-schedule-card">
+    <article
+      className={`tournament-overlay-schedule-card ${
+        compact ? "tournament-overlay-schedule-card-compact" : ""
+      }`}
+    >
       <div className="tournament-overlay-schedule-index">
         {String(index + 1).padStart(2, "0")}
       </div>
 
       <div className="tournament-overlay-schedule-time">
-        <span>{formatDate(match.start_time || match.created_at)}</span>
-        <strong>{formatTime(match.start_time || match.created_at)}</strong>
+        <span>{formatDate(startValue)}</span>
+        <strong>{formatTime(startValue)}</strong>
+        <em>МСК</em>
       </div>
 
       <div className="tournament-overlay-schedule-teams">
         <div className={winner === match.home_team ? "schedule-team-winner" : ""}>
-          <i>{getInitials(match.home_team)}</i>
+          <TeamLogo teamName={match.home_team} side="home" />
           <span>{match.home_team}</span>
         </div>
         <b>VS</b>
         <div className={winner === match.away_team ? "schedule-team-winner" : ""}>
           <span>{match.away_team}</span>
-          <i>{getInitials(match.away_team)}</i>
+          <TeamLogo teamName={match.away_team} side="away" />
         </div>
       </div>
 
       <div className={`tournament-overlay-schedule-status status-${match.status}`}>
-        <span>{getStatusLabel(match.status)}</span>
-        {showScore && <strong>{match.home_score} : {match.away_score}</strong>}
+        <span>{getCountdownLabel(match.status)}</span>
+        <strong>
+          {showScore
+            ? `${match.home_score} : ${match.away_score}`
+            : formatCountdown(startValue, now, match.status)}
+        </strong>
+        {!showScore && <small>{getStatusLabel(match.status)}</small>}
       </div>
     </article>
   );
 }
 
-function ScheduleOverlay({ matches }: { matches: BackendMatch[] }) {
-  const visibleMatches = matches.slice(0, 6);
+function ScheduleOverlay({
+  matches,
+  now,
+}: {
+  matches: BackendMatch[];
+  now: number;
+}) {
+  const visibleMatches = matches.slice(0, MAX_SCHEDULE_MATCHES);
+  const hiddenMatchesCount = Math.max(matches.length - visibleMatches.length, 0);
+  const compact = visibleMatches.length > 5;
 
   return (
-    <div className="tournament-overlay-schedule-list">
+    <div
+      className={`tournament-overlay-schedule-list ${
+        compact ? "tournament-overlay-schedule-list-compact" : ""
+      }`}
+    >
       {visibleMatches.map((match, index) => (
-        <ScheduleMatchCard key={match.id} match={match} index={index} />
+        <ScheduleMatchCard
+          key={match.id}
+          match={match}
+          index={index}
+          now={now}
+          compact={compact}
+        />
       ))}
+
+      {hiddenMatchesCount > 0 && (
+        <div className="tournament-overlay-schedule-more">
+          Еще {hiddenMatchesCount} матчей в расписании
+        </div>
+      )}
 
       {visibleMatches.length === 0 && (
         <section className="tournament-overlay-empty">
-          Match schedule is being prepared
+          Расписание готовится
         </section>
       )}
     </div>
   );
 }
 
-function StandingsOverlay({ rows }: { rows: StandingRow[] }) {
-  const visibleRows = rows.slice(0, 8);
+function StandingsOverlay({ groups }: { groups: StandingGroup[] }) {
+  const rows = groups.flatMap((group) => group.rows);
+  const totalPlayed = Math.floor(
+    rows.reduce((sum, row) => sum + row.played, 0) / 2
+  );
 
   return (
     <div className="tournament-overlay-standings">
-      <div className="tournament-overlay-standings-head">
-        <span>#</span>
-        <strong>Team</strong>
-        <span>W</span>
-        <span>L</span>
-        <span>+/-</span>
+      <div className="tournament-overlay-standings-summary">
+        <span>
+          {groups.length} групп / {rows.length} команд
+        </span>
+        <strong>{totalPlayed} матчей сыграно</strong>
       </div>
 
-      {visibleRows.map((row, index) => (
-        <article key={row.teamName} className="tournament-overlay-standing-row">
-          <span>{String(index + 1).padStart(2, "0")}</span>
-          <strong>{row.teamName}</strong>
-          <span>{row.wins}</span>
-          <span>{row.losses}</span>
-          <span>{row.scoreDiff > 0 ? `+${row.scoreDiff}` : row.scoreDiff}</span>
-        </article>
+      {groups.map((group) => (
+        <section
+          key={group.groupName}
+          className="tournament-overlay-standing-group"
+        >
+          <div className="tournament-overlay-standing-group-title">
+            <span>Группа {group.groupName}</span>
+            <strong>{group.rows.length} команд</strong>
+          </div>
+
+          <div className="tournament-overlay-standings-head">
+            <span>#</span>
+            <strong>Команда</strong>
+            <span>И</span>
+            <span>В</span>
+            <span>П</span>
+            <span>+/-</span>
+          </div>
+
+          {group.rows.map((row) => (
+            <article
+              key={row.team_id}
+              className="tournament-overlay-standing-row"
+            >
+              <span>{String(row.rank).padStart(2, "0")}</span>
+              <div className="tournament-overlay-standing-team">
+                <TeamLogo teamName={row.team_name} side="neutral" size="small" />
+                <strong>{row.team_name}</strong>
+              </div>
+              <span>{row.played}</span>
+              <span>{row.wins}</span>
+              <span>{row.losses}</span>
+              <span>
+                {row.score_diff > 0 ? `+${row.score_diff}` : row.score_diff}
+              </span>
+            </article>
+          ))}
+        </section>
       ))}
 
-      {visibleRows.length === 0 && (
+      {rows.length === 0 && (
         <section className="tournament-overlay-empty">
-          Standings are being prepared
+          Таблица готовится
         </section>
       )}
     </div>
@@ -412,13 +501,21 @@ function StandingsOverlay({ rows }: { rows: StandingRow[] }) {
 
 function TournamentOverlay({ mode }: TournamentOverlayProps) {
   const { tournamentId } = useParams();
+  const location = useLocation();
   const { subscribe, unsubscribe, addListener, removeListener } = useWebSocket();
   const [tournament, setTournament] = useState<BackendTournament | null>(null);
   const [bracketData, setBracketData] = useState<TournamentBracketData | null>(
     null
   );
   const [matches, setMatches] = useState<BackendMatch[]>([]);
+  const [groupStandings, setGroupStandings] = useState<GroupStandingRow[]>([]);
   const [loadError, setLoadError] = useState("");
+  const [now, setNow] = useState(() => Date.now());
+
+  const overlayTheme = useMemo(
+    () => getOverlayTheme(location.search),
+    [location.search]
+  );
 
   const loadOverlayData = useCallback(async () => {
     if (!tournamentId) {
@@ -427,16 +524,23 @@ function TournamentOverlay({ mode }: TournamentOverlayProps) {
     }
 
     try {
-      const [loadedTournament, loadedMatches, loadedBracket] =
+      const [
+        loadedTournament,
+        loadedMatches,
+        loadedBracket,
+        loadedGroupStandings,
+      ] =
         await Promise.all([
           getTournamentRequest(tournamentId),
           getTournamentMatchesRequest(tournamentId),
           getTournamentBracketRequest(tournamentId),
+          getTournamentGroupStandingsRequest(tournamentId),
         ]);
 
       setTournament(loadedTournament);
       setMatches(loadedMatches);
       setBracketData(loadedBracket);
+      setGroupStandings(loadedGroupStandings);
       setLoadError("");
     } catch {
       setLoadError("Tournament overlay unavailable");
@@ -456,6 +560,16 @@ function TournamentOverlay({ mode }: TournamentOverlayProps) {
   }, [loadOverlayData]);
 
   useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!tournamentId) {
       return;
     }
@@ -467,6 +581,12 @@ function TournamentOverlay({ mode }: TournamentOverlayProps) {
     const refreshBracket = () => {
       void getTournamentBracketRequest(tournamentId)
         .then((loadedBracket) => setBracketData(loadedBracket))
+        .catch(() => undefined);
+    };
+
+    const refreshStandings = () => {
+      void getTournamentGroupStandingsRequest(tournamentId)
+        .then((loadedStandings) => setGroupStandings(loadedStandings))
         .catch(() => undefined);
     };
 
@@ -484,6 +604,7 @@ function TournamentOverlay({ mode }: TournamentOverlayProps) {
         sortOverlayMatches(upsertMatch(currentMatches, updatedMatch))
       );
       refreshBracket();
+      refreshStandings();
     };
 
     const handleMatchDeleted = (message: TournamentWsMessage) => {
@@ -500,6 +621,7 @@ function TournamentOverlay({ mode }: TournamentOverlayProps) {
         currentMatches.filter((match) => match.id !== deletedId)
       );
       refreshBracket();
+      refreshStandings();
     };
 
     const handleBracketUpdated = (message: TournamentWsMessage) => {
@@ -511,6 +633,15 @@ function TournamentOverlay({ mode }: TournamentOverlayProps) {
       void getTournamentMatchesRequest(tournamentId)
         .then((loadedMatches) => setMatches(loadedMatches))
         .catch(() => undefined);
+      refreshStandings();
+    };
+
+    const handleTournamentUpdated = (message: TournamentWsMessage) => {
+      if (!isCurrentTournamentMessage(message)) {
+        return;
+      }
+
+      refreshStandings();
     };
 
     subscribe(channel);
@@ -520,6 +651,7 @@ function TournamentOverlay({ mode }: TournamentOverlayProps) {
     addListener("timer_updated", handleMatchEvent);
     addListener("match_deleted", handleMatchDeleted);
     addListener("bracket_updated", handleBracketUpdated);
+    addListener("tournament_updated", handleTournamentUpdated);
 
     return () => {
       unsubscribe(channel);
@@ -529,6 +661,7 @@ function TournamentOverlay({ mode }: TournamentOverlayProps) {
       removeListener("timer_updated", handleMatchEvent);
       removeListener("match_deleted", handleMatchDeleted);
       removeListener("bracket_updated", handleBracketUpdated);
+      removeListener("tournament_updated", handleTournamentUpdated);
     };
   }, [
     tournamentId,
@@ -542,20 +675,22 @@ function TournamentOverlay({ mode }: TournamentOverlayProps) {
     return sortOverlayMatches(matches.filter(isRealMatch));
   }, [matches]);
 
-  const standingsRows = useMemo(
-    () => buildStandings(matches, bracketData),
-    [bracketData, matches]
+  const standingGroups = useMemo(
+    () => buildStandingGroups(groupStandings),
+    [groupStandings]
   );
 
   const overlayLabel =
     mode === "bracket"
-      ? "BRACKET"
+      ? "СЕТКА"
       : mode === "schedule"
-        ? "MATCH SCHEDULE"
-        : "STANDINGS";
+        ? "РАСПИСАНИЕ"
+        : "ТАБЛИЦА";
 
   return (
-    <main className="tournament-overlay-page">
+    <main
+      className={`tournament-overlay-page tournament-overlay-mode-${mode} tournament-overlay-theme-${overlayTheme}`}
+    >
       <section className="tournament-overlay-stage">
         <div className="tournament-overlay-frame" />
 
@@ -579,11 +714,11 @@ function TournamentOverlay({ mode }: TournamentOverlayProps) {
         )}
 
         {!loadError && mode === "schedule" && (
-          <ScheduleOverlay matches={scheduledMatches} />
+          <ScheduleOverlay matches={scheduledMatches} now={now} />
         )}
 
         {!loadError && mode === "standings" && (
-          <StandingsOverlay rows={standingsRows} />
+          <StandingsOverlay groups={standingGroups} />
         )}
       </section>
     </main>

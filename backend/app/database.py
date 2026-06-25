@@ -186,6 +186,17 @@ async def init_db():
             columns.add("hero_healing")
 
         # Match table Dota 2 fields
+        result = await conn.execute(text("PRAGMA table_info(teams)"))
+        team_columns = {row[1] for row in result}
+
+        if "group_name" not in team_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE teams "
+                    "ADD COLUMN group_name VARCHAR(20)"
+                )
+            )
+
         result = await conn.execute(text("PRAGMA table_info(matches)"))
         match_columns = {row[1] for row in result}
 
@@ -285,6 +296,29 @@ async def init_db():
                     "ADD COLUMN sport VARCHAR(50) NOT NULL DEFAULT 'football'"
                 )
             )
+            match_columns.add("sport")
+
+        if "stage_type" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN stage_type VARCHAR(20) NOT NULL DEFAULT 'group'"
+                )
+            )
+            match_columns.add("stage_type")
+
+        if "group_name" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN group_name VARCHAR(20)"
+                )
+            )
+            match_columns.add("group_name")
+
+        await conn.execute(
+            text("UPDATE matches SET stage_type = 'playoff' WHERE bracket_id IS NOT NULL")
+        )
 
         if "start_time" not in match_columns:
             await conn.execute(
@@ -317,6 +351,25 @@ async def init_db():
                     "ADD COLUMN radiant_win BOOLEAN"
                 )
             )
+            match_columns.add("radiant_win")
+
+        if "home_kills" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN home_kills INTEGER NOT NULL DEFAULT 0"
+                )
+            )
+            match_columns.add("home_kills")
+
+        if "away_kills" not in match_columns:
+            await conn.execute(
+                text(
+                    "ALTER TABLE matches "
+                    "ADD COLUMN away_kills INTEGER NOT NULL DEFAULT 0"
+                )
+            )
+            match_columns.add("away_kills")
 
         if "dota_match_id" not in match_columns:
             await conn.execute(

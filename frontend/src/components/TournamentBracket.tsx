@@ -260,6 +260,29 @@ function BracketFourTeams({
   );
 }
 
+function BracketTwoTeams({
+  data,
+  onAssignSlot,
+}: {
+  data: TournamentBracketData;
+  onAssignSlot?: (slot: BracketSlotPayload) => void;
+}) {
+  const final = getMatch(data, 1, 1);
+
+  return (
+    <div className="bracket-board bracket-board-2">
+      <div className="bracket-node node-2-final">
+        <MatchCard
+          match={final}
+          label="Final"
+          variant="final"
+          onAssignSlot={onAssignSlot}
+        />
+      </div>
+    </div>
+  );
+}
+
 function GenericBracket({
   data,
   onAssignSlot,
@@ -293,6 +316,7 @@ function GenericBracket({
 }
 
 function TournamentBracket({ data, onAssignSlot }: TournamentBracketProps) {
+  const isTwoTeamBracket = data.template_id === "single-elimination-2";
   const isFourTeamBracket = data.template_id === "single-elimination-4";
   const isEightTeamBracket = data.template_id === "single-elimination-8";
 
@@ -310,6 +334,9 @@ function TournamentBracket({ data, onAssignSlot }: TournamentBracketProps) {
       </div>
 
       <div className="tournament-bracket-scroll">
+        {isTwoTeamBracket && (
+          <BracketTwoTeams data={data} onAssignSlot={onAssignSlot} />
+        )}
         {isFourTeamBracket && (
           <BracketFourTeams data={data} onAssignSlot={onAssignSlot} />
         )}
@@ -317,7 +344,7 @@ function TournamentBracket({ data, onAssignSlot }: TournamentBracketProps) {
           <BracketEightTeams data={data} onAssignSlot={onAssignSlot} />
         )}
 
-        {!isFourTeamBracket && !isEightTeamBracket && (
+        {!isTwoTeamBracket && !isFourTeamBracket && !isEightTeamBracket && (
           <GenericBracket data={data} onAssignSlot={onAssignSlot} />
         )}
       </div>

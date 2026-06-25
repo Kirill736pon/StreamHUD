@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from fastapi import WebSocket
+from fastapi.encoders import jsonable_encoder
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +61,9 @@ class WebSocketManager:
         if not subscriber_ids:
             return
 
-        message = json.dumps({"type": event_type, "channel": channel, "data": data})
+        message = json.dumps(
+            jsonable_encoder({"type": event_type, "channel": channel, "data": data})
+        )
         disconnected: list[str] = []
 
         for client_id in subscriber_ids:
@@ -78,7 +81,9 @@ class WebSocketManager:
             await self.disconnect(client_id)
 
     async def broadcast(self, event_type: str, data: Any) -> None:
-        message = json.dumps({"type": event_type, "channel": "global", "data": data})
+        message = json.dumps(
+            jsonable_encoder({"type": event_type, "channel": "global", "data": data})
+        )
         disconnected: list[str] = []
 
         for client_id, client in self._clients.items():

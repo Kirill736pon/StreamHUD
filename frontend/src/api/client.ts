@@ -46,6 +46,20 @@ export type BackendTeam = {
   id: string;
   name: string;
   seed: number;
+  group_name?: string | null;
+};
+
+export type GroupStandingRow = {
+  team_id: string;
+  team_name: string;
+  group_name: string;
+  played: number;
+  wins: number;
+  losses: number;
+  score_for: number;
+  score_against: number;
+  score_diff: number;
+  rank: number;
 };
 
 export type TournamentCreatePayload = {
@@ -67,6 +81,8 @@ export type BackendMatch = {
   status: MatchStatus | string;
   timer_seconds: number;
   sport: string;
+  stage_type?: "group" | "playoff" | string;
+  group_name?: string | null;
   created_at: string;
   start_time?: string | null;
   tournament_id?: string | null;
@@ -80,6 +96,8 @@ export type BackendMatch = {
   // Dota 2 fields
   duration?: number | null;
   radiant_win?: boolean | null;
+  home_kills?: number;
+  away_kills?: number;
   dota_match_id?: string | null;
   first_blood_time?: number | null;
 };
@@ -99,6 +117,16 @@ export type MatchCreatePayload = {
   start_time?: string | null;
   sport?: string;
   match_format?: "BO1" | "BO3";
+  stage_type?: "group" | "playoff" | string;
+  group_name?: string | null;
+};
+
+export type DotaResultPayload = {
+  home_score: number;
+  away_score: number;
+  home_kills: number;
+  away_kills: number;
+  duration?: number | null;
 };
 
 export type BackendPlayerStats = {
@@ -240,6 +268,55 @@ export function getTournamentTeamsRequest(tournamentId: string) {
   return request<BackendTeam[]>(`/api/tournaments/${tournamentId}/teams`);
 }
 
+export function updateTournamentTeamGroupRequest(
+  tournamentId: string,
+  teamId: string,
+  groupName: string | null
+) {
+  return request<BackendTeam>(
+    `/api/tournaments/${tournamentId}/teams/${teamId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ group_name: groupName }),
+    }
+  );
+}
+
+export function autoAssignTournamentGroupsRequest(
+  tournamentId: string,
+  groupCount = 2
+) {
+  return request<BackendTeam[]>(
+    `/api/tournaments/${tournamentId}/groups/auto`,
+    {
+      method: "POST",
+      body: JSON.stringify({ group_count: groupCount }),
+    }
+  );
+}
+
+export function getTournamentGroupStandingsRequest(tournamentId: string) {
+  return request<GroupStandingRow[]>(
+    `/api/tournaments/${tournamentId}/groups/standings`
+  );
+}
+
+export function createPlayoffFromGroupsRequest(
+  tournamentId: string,
+  payload: { playoff_size?: 2 | 4 | 8; qualifiers_per_group?: number } = {}
+) {
+  return request<TournamentBracketData>(
+    `/api/tournaments/${tournamentId}/playoff/from-groups`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        qualifiers_per_group: payload.qualifiers_per_group ?? 2,
+        playoff_size: payload.playoff_size ?? 4,
+      }),
+    }
+  );
+}
+
 export function createTournamentRequest(payload: TournamentCreatePayload) {
   return request<BackendTournament>("/api/tournaments", {
     method: "POST",
@@ -279,6 +356,16 @@ export function updateMatchRequest(
   payload: MatchUpdatePayload
 ) {
   return request<BackendMatch>(`/api/matches/${matchId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function applyDotaResultRequest(
+  matchId: string,
+  payload: DotaResultPayload
+) {
+  return request<BackendMatch>(`/api/matches/${matchId}/dota/result`, {
     method: "PATCH",
     body: JSON.stringify(payload),
   });

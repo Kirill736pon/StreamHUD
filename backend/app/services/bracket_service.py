@@ -22,8 +22,23 @@ from app.models_db import (
 )
 
 
+SINGLE_ELIMINATION_2_TEMPLATE_ID = "single-elimination-2"
 SINGLE_ELIMINATION_4_TEMPLATE_ID = "single-elimination-4"
 SINGLE_ELIMINATION_8_TEMPLATE_ID = "single-elimination-8"
+
+
+SINGLE_ELIMINATION_2_SLOTS = [
+    {
+        "slot_key": "final",
+        "round_index": 1,
+        "round_name": "Final",
+        "bracket_order": 1,
+        "source_home_slot_key": None,
+        "source_away_slot_key": None,
+        "next_slot_key": None,
+        "next_match_slot": None,
+    },
+]
 
 
 SINGLE_ELIMINATION_4_SLOTS = [
@@ -135,6 +150,15 @@ SINGLE_ELIMINATION_8_SLOTS = [
 
 
 async def seed_bracket_templates(db: AsyncSession) -> None:
+    await _seed_template(
+        db=db,
+        template_id=SINGLE_ELIMINATION_2_TEMPLATE_ID,
+        name="Single elimination 2 teams",
+        participant_count=2,
+        round_count=1,
+        slots=SINGLE_ELIMINATION_2_SLOTS,
+    )
+
     await _seed_template(
         db=db,
         template_id=SINGLE_ELIMINATION_4_TEMPLATE_ID,
@@ -312,6 +336,8 @@ async def create_empty_bracket_slot_matches(
                 status="scheduled",
                 timer_seconds=0,
                 sport=tournament.sport,
+                stage_type="playoff",
+                group_name=None,
                 round_index=slot.round_index,
                 round_name=slot.round_name,
                 bracket_order=slot.bracket_order,
@@ -385,6 +411,8 @@ async def assign_existing_match_to_bracket_slot_response(
 
     match.bracket_id = bracket.id
     match.template_slot_key = slot.slot_key
+    match.stage_type = "playoff"
+    match.group_name = None
     match.round_index = slot.round_index
     match.round_name = slot.round_name
     match.bracket_order = slot.bracket_order
@@ -526,6 +554,9 @@ async def fill_first_round_with_seeded_teams(
 
 
 def _select_template_id(team_count: int) -> str:
+    if team_count <= 2:
+        return SINGLE_ELIMINATION_2_TEMPLATE_ID
+
     if team_count <= 4:
         return SINGLE_ELIMINATION_4_TEMPLATE_ID
 
@@ -608,12 +639,19 @@ def _get_seed_number_for_slot(
         "sf2": {"home": 2, "away": 3},
     }
 
+    single_elimination_2_seed_map = {
+        "final": {"home": 1, "away": 2},
+    }
+
     single_elimination_8_seed_map = {
         "qf1": {"home": 1, "away": 8},
         "qf2": {"home": 4, "away": 5},
         "qf3": {"home": 3, "away": 6},
         "qf4": {"home": 2, "away": 7},
     }
+
+    if template_id == SINGLE_ELIMINATION_2_TEMPLATE_ID:
+        return single_elimination_2_seed_map.get(slot_key, {}).get(side)
 
     if template_id == SINGLE_ELIMINATION_4_TEMPLATE_ID:
         return single_elimination_4_seed_map.get(slot_key, {}).get(side)

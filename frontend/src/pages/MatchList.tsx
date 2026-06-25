@@ -8,15 +8,20 @@ import {
 } from "react";
 import {
   assignMatchToBracketRequest,
+  autoAssignTournamentGroupsRequest,
+  createPlayoffFromGroupsRequest,
   createMatchRequest,
   generateDemoBracketRequest,
+  getTournamentGroupStandingsRequest,
   getTournamentBracketRequest,
   getTournamentMatchesRequest,
   getTournamentRequest,
   getTournamentTeamsRequest,
+  updateTournamentTeamGroupRequest,
   type BackendMatch,
   type BackendTeam,
   type BackendTournament,
+  type GroupStandingRow,
   type TournamentBracketData,
 } from "../api/client";
 import { useWebSocket } from "../context/WebSocketContext";
@@ -29,6 +34,8 @@ type MatchFormState = {
   roundName: string;
   startTime: string;
   matchFormat: "BO1" | "BO3";
+  stageType: "group" | "playoff";
+  groupName: string;
 };
 
 type BracketSlotContext = {
@@ -38,6 +45,8 @@ type BracketSlotContext = {
   roundIndex: number;
   bracketOrder: number;
 };
+
+type PlayoffSize = 2 | 4 | 8;
 
 type TournamentWsMessage = {
   channel?: string;
@@ -50,7 +59,17 @@ const DEFAULT_MATCH_FORM: MatchFormState = {
   roundName: "",
   startTime: "",
   matchFormat: "BO1",
+  stageType: "group",
+  groupName: "A",
 };
+
+const GROUP_OPTIONS = ["A", "B", "C", "D"];
+
+const PLAYOFF_SIZE_OPTIONS: { value: PlayoffSize; label: string }[] = [
+  { value: 2, label: "Финал / 2 команды" },
+  { value: 4, label: "Полуфинал / 4 команды" },
+  { value: 8, label: "Четвертьфинал / 8 команд" },
+];
 
 function getStatusLabel(status: string) {
   if (status === "live") return "В эфире";
@@ -69,6 +88,13 @@ function getRoundLabel(roundName?: string | null) {
   if (normalizedRoundName.includes("final")) return "Финал";
 
   return roundName;
+}
+
+function getStageLabel(match: BackendMatch) {
+  if (match.stage_type === "playoff" || match.bracket_id) return "Playoff";
+  if (match.group_name) return `Группа ${match.group_name}`;
+
+  return "Групповой этап";
 }
 
 function formatDate(value?: string | null) {
@@ -97,6 +123,14 @@ function getBracketOrder(match: BackendMatch) {
   return match.bracket_order ?? 1;
 }
 
+function isGroupStageMatch(match: BackendMatch) {
+  return (match.stage_type ?? (match.bracket_id ? "playoff" : "group")) === "group";
+}
+
+function isPlayoffMatch(match: BackendMatch) {
+  return (match.stage_type === "playoff" || Boolean(match.bracket_id));
+}
+
 function isPlaceholderTeam(teamName?: string | null) {
   if (!teamName) return true;
 
@@ -122,16 +156,29 @@ function upsertMatch(matches: BackendMatch[], updatedMatch: BackendMatch) {
 }
 
 function MatchCard({ match }: { match: BackendMatch }) {
+  const showScore =
+    match.status === "live" ||
+    match.status === "paused" ||
+    match.status === "finished";
+
   return (
     <article className="match-card match-card-cyan">
       <div className="match-card-left">
-        <p className="match-stage">{getRoundLabel(match.round_name)}</p>
+        <p className="match-stage">
+          {getStageLabel(match)} / {getRoundLabel(match.round_name)}
+        </p>
 
         <div className="match-teams">
           <strong>{match.home_team}</strong>
           <span>против</span>
           <strong>{match.away_team}</strong>
         </div>
+
+        {showScore && (
+          <div className="match-score-line">
+            {match.home_score} : {match.away_score}
+          </div>
+        )}
       </div>
 
       <div className="match-card-right">
@@ -159,12 +206,19 @@ function MatchCard({ match }: { match: BackendMatch }) {
 }
 
 async function loadTournamentMatchData(activeTournamentId: string) {
-  const [loadedTournament, loadedTeams, loadedMatches, loadedBracket] =
+  const [
+    loadedTournament,
+    loadedTeams,
+    loadedMatches,
+    loadedBracket,
+    loadedGroupStandings,
+  ] =
     await Promise.all([
       getTournamentRequest(activeTournamentId),
       getTournamentTeamsRequest(activeTournamentId),
       getTournamentMatchesRequest(activeTournamentId),
       getTournamentBracketRequest(activeTournamentId),
+      getTournamentGroupStandingsRequest(activeTournamentId),
     ]);
 
   return {
@@ -172,6 +226,7 @@ async function loadTournamentMatchData(activeTournamentId: string) {
     loadedTeams,
     loadedMatches,
     loadedBracket,
+    loadedGroupStandings,
   };
 }
 
@@ -184,6 +239,7 @@ function MatchList() {
   const [tournament, setTournament] = useState<BackendTournament | null>(null);
   const [teams, setTeams] = useState<BackendTeam[]>([]);
   const [matches, setMatches] = useState<BackendMatch[]>([]);
+  const [groupStandings, setGroupStandings] = useState<GroupStandingRow[]>([]);
   const [bracketData, setBracketData] =
     useState<TournamentBracketData | null>(null);
   const [isLoading, setIsLoading] = useState(Boolean(tournamentId));
@@ -197,15 +253,26 @@ function MatchList() {
   const [matchFormError, setMatchFormError] = useState("");
   const [isCreatingMatch, setIsCreatingMatch] = useState(false);
   const [isGeneratingDemo, setIsGeneratingDemo] = useState(false);
+  const [isSavingGroups, setIsSavingGroups] = useState(false);
+  const [isGeneratingPlayoff, setIsGeneratingPlayoff] = useState(false);
+  const [playoffSize, setPlayoffSize] = useState<PlayoffSize>(4);
+  const [qualifiersPerGroup, setQualifiersPerGroup] = useState(2);
 
   const applyTournamentMatchData = useCallback(
     (data: Awaited<ReturnType<typeof loadTournamentMatchData>>) => {
-      const { loadedTournament, loadedTeams, loadedMatches, loadedBracket } =
+      const {
+        loadedTournament,
+        loadedTeams,
+        loadedMatches,
+        loadedBracket,
+        loadedGroupStandings,
+      } =
         data;
       setTournament(loadedTournament);
       setTeams(loadedTeams);
       setMatches(loadedMatches);
       setBracketData(loadedBracket);
+      setGroupStandings(loadedGroupStandings);
     },
     []
   );
@@ -367,21 +434,55 @@ function MatchList() {
       });
   }, [matches]);
 
-  const firstRoundMatches = sortedMatches.filter(
-    (match) => getRoundIndex(match) === 1
-  );
-  const nextRoundMatches = sortedMatches.filter(
-    (match) => getRoundIndex(match) > 1
-  );
+  const groupStageMatches = sortedMatches.filter(isGroupStageMatch);
+  const playoffMatches = sortedMatches.filter(isPlayoffMatch);
   const assignableMatches = sortedMatches.filter((match) => !match.bracket_id);
+  const availableGroupNames = useMemo(() => {
+    const names = new Set(GROUP_OPTIONS.slice(0, 2));
+
+    for (const team of teams) {
+      if (team.group_name) names.add(team.group_name);
+    }
+
+    for (const row of groupStandings) {
+      if (row.group_name && row.group_name !== "Без группы") {
+        names.add(row.group_name);
+      }
+    }
+
+    return [...names].sort();
+  }, [groupStandings, teams]);
+  const standingsByGroup = useMemo(() => {
+    const grouped = new Map<string, GroupStandingRow[]>();
+
+    for (const row of groupStandings) {
+      grouped.set(row.group_name, [...(grouped.get(row.group_name) ?? []), row]);
+    }
+
+    return grouped;
+  }, [groupStandings]);
+  const groupMatchesByGroup = useMemo(() => {
+    const grouped = new Map<string, BackendMatch[]>();
+
+    for (const match of groupStageMatches) {
+      const groupName = match.group_name || "Без группы";
+      grouped.set(groupName, [...(grouped.get(groupName) ?? []), match]);
+    }
+
+    return grouped;
+  }, [groupStageMatches]);
 
   const handleOpenCreateModal = (slot?: BracketSlotContext) => {
+    const firstGroupName = availableGroupNames[0] ?? "A";
+
     setSlotContext(slot ?? null);
     setMatchForm({
       ...DEFAULT_MATCH_FORM,
       homeTeam: teams[0]?.name ?? "",
       awayTeam: teams[1]?.name ?? "",
       roundName: slot?.roundName ?? "",
+      stageType: slot ? "playoff" : "group",
+      groupName: firstGroupName,
     });
     setSelectedBracketMatchId(assignableMatches[0]?.id ?? "");
     setMatchFormError("");
@@ -422,7 +523,11 @@ function MatchList() {
       return;
     }
 
-    const baseRoundName = matchForm.roundName.trim() || "Custom match";
+    const baseRoundName =
+      matchForm.roundName.trim() ||
+      (matchForm.stageType === "group"
+        ? `Группа ${matchForm.groupName}`
+        : "Custom match");
     const roundName = `${baseRoundName} · ${matchForm.matchFormat}`;
 
     try {
@@ -444,6 +549,8 @@ function MatchList() {
           start_time: matchForm.startTime || null,
           sport: tournament.sport,
           match_format: matchForm.matchFormat,
+          stage_type: matchForm.stageType,
+          group_name: matchForm.stageType === "group" ? matchForm.groupName : null,
         });
       }
 
@@ -455,6 +562,79 @@ function MatchList() {
       );
     } finally {
       setIsCreatingMatch(false);
+    }
+  };
+
+  const handleTeamGroupChange = async (teamId: string, groupName: string) => {
+    if (!tournamentId) {
+      return;
+    }
+
+    try {
+      setIsSavingGroups(true);
+      await updateTournamentTeamGroupRequest(
+        tournamentId,
+        teamId,
+        groupName || null
+      );
+      await reloadPageData();
+      setPageError("");
+    } catch {
+      setPageError("Не удалось сохранить группу команды");
+    } finally {
+      setIsSavingGroups(false);
+    }
+  };
+
+  const handleAutoAssignGroups = async () => {
+    if (!tournamentId) {
+      return;
+    }
+
+    try {
+      setIsSavingGroups(true);
+      await autoAssignTournamentGroupsRequest(tournamentId, 2);
+      await reloadPageData();
+      setPageError("");
+    } catch {
+      setPageError("Не удалось назначить группы");
+    } finally {
+      setIsSavingGroups(false);
+    }
+  };
+
+  const handleGeneratePlayoffFromGroups = async () => {
+    if (!tournamentId) {
+      return;
+    }
+
+    const selectedModeLabel =
+      PLAYOFF_SIZE_OPTIONS.find((option) => option.value === playoffSize)
+        ?.label ?? "Playoff";
+    const confirmed = window.confirm(
+      `Сформировать ${selectedModeLabel} из групп? Выйдет топ-${qualifiersPerGroup} каждой группы, текущая сетка будет обновлена.`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setIsGeneratingPlayoff(true);
+      await createPlayoffFromGroupsRequest(tournamentId, {
+        playoff_size: playoffSize,
+        qualifiers_per_group: qualifiersPerGroup,
+      });
+      await reloadPageData();
+      setPageError("");
+    } catch (error) {
+      setPageError(
+        error instanceof Error
+          ? error.message
+          : "Не удалось сформировать playoff из групп"
+      );
+    } finally {
+      setIsGeneratingPlayoff(false);
     }
   };
 
@@ -518,6 +698,57 @@ function MatchList() {
             <button
               type="button"
               className="match-list-demo"
+              onClick={handleAutoAssignGroups}
+              disabled={!tournament || isSavingGroups}
+            >
+              {isSavingGroups ? "Сохраняем..." : "2 группы по seed"}
+            </button>
+
+            <div className="playoff-mode-controls">
+              <label>
+                <span>Старт сетки</span>
+                <select
+                  value={playoffSize}
+                  onChange={(event) =>
+                    setPlayoffSize(Number(event.target.value) as PlayoffSize)
+                  }
+                  disabled={!tournament || isGeneratingPlayoff}
+                >
+                  {PLAYOFF_SIZE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                <span>Из группы</span>
+                <select
+                  value={qualifiersPerGroup}
+                  onChange={(event) =>
+                    setQualifiersPerGroup(Number(event.target.value))
+                  }
+                  disabled={!tournament || isGeneratingPlayoff}
+                >
+                  <option value={1}>Топ-1</option>
+                  <option value={2}>Топ-2</option>
+                </select>
+              </label>
+            </div>
+
+            <button
+              type="button"
+              className="match-list-demo"
+              onClick={handleGeneratePlayoffFromGroups}
+              disabled={!tournament || isGeneratingPlayoff}
+            >
+              {isGeneratingPlayoff ? "Формируем..." : "Playoff из групп"}
+            </button>
+
+            <button
+              type="button"
+              className="match-list-demo"
               onClick={handleGenerateDemoBracket}
               disabled={!tournament || isGeneratingDemo}
             >
@@ -574,15 +805,119 @@ function MatchList() {
           </section>
         )}
 
+        {!isLoading && !viewError && (
+          <section className="dota-groups-panel">
+            <div className="dota-groups-header">
+              <div>
+                <p className="match-list-kicker">Dota group stage</p>
+                <h2>Группы, таблица и история матчей</h2>
+              </div>
+
+              <button
+                type="button"
+                className="match-list-demo"
+                onClick={handleAutoAssignGroups}
+                disabled={!tournament || isSavingGroups}
+              >
+                2 группы по seed
+              </button>
+            </div>
+
+            <div className="team-group-assignment">
+              {teams.map((team) => (
+                <label key={team.id}>
+                  <span>{team.seed}. {team.name}</span>
+                  <select
+                    value={team.group_name ?? ""}
+                    onChange={(event) =>
+                      handleTeamGroupChange(team.id, event.target.value)
+                    }
+                    disabled={isSavingGroups}
+                  >
+                    <option value="">Без группы</option>
+                    {GROUP_OPTIONS.map((groupName) => (
+                      <option key={groupName} value={groupName}>
+                        Группа {groupName}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+
+            <div className="group-standings-grid">
+              {availableGroupNames.map((groupName) => {
+                const rows = standingsByGroup.get(groupName) ?? [];
+                const groupMatches = groupMatchesByGroup.get(groupName) ?? [];
+
+                return (
+                  <article key={groupName} className="group-standings-card">
+                    <div className="group-card-title">
+                      <span>Группа {groupName}</span>
+                      <strong>{rows.length} команд</strong>
+                    </div>
+
+                    <div className="group-standing-head">
+                      <span>#</span>
+                      <strong>Команда</strong>
+                      <span>И</span>
+                      <span>В</span>
+                      <span>П</span>
+                      <span>+/-</span>
+                    </div>
+
+                    {rows.map((row) => (
+                      <div key={row.team_id} className="group-standing-row">
+                        <span>{row.rank}</span>
+                        <strong>{row.team_name}</strong>
+                        <span>{row.played}</span>
+                        <span>{row.wins}</span>
+                        <span>{row.losses}</span>
+                        <span>
+                          {row.score_diff > 0 ? `+${row.score_diff}` : row.score_diff}
+                        </span>
+                      </div>
+                    ))}
+
+                    {rows.length === 0 && (
+                      <p className="group-empty-note">Команды еще не назначены.</p>
+                    )}
+
+                    <div className="group-history">
+                      <span>История матчей</span>
+                      {groupMatches.slice(0, 5).map((match) => (
+                        <Link
+                          key={match.id}
+                          to={`/match-control/${match.id}`}
+                          className="group-history-row"
+                        >
+                          <strong>{match.home_team}</strong>
+                          <em>{match.home_score} : {match.away_score}</em>
+                          <strong>{match.away_team}</strong>
+                          <small>{getStatusLabel(match.status)}</small>
+                        </Link>
+                      ))}
+
+                      {groupMatches.length === 0 && (
+                        <small>Групповые матчи еще не созданы.</small>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {!isLoading && !viewError && hasMatches && (
           <section className="match-list-content">
             <div className="match-column match-column-cyan">
               <div className="match-column-title">
-                <h2>Матчи</h2>
+                <h2>Групповые матчи</h2>
               </div>
 
               <div className="match-cards">
-                {firstRoundMatches.map((match) => (
+                {groupStageMatches.map((match) => (
                   <MatchCard key={match.id} match={match} />
                 ))}
               </div>
@@ -590,11 +925,11 @@ function MatchList() {
 
             <div className="match-column match-column-orange">
               <div className="match-column-title">
-                <h2>Следующие этапы</h2>
+                <h2>Playoff</h2>
               </div>
 
               <div className="match-cards">
-                {nextRoundMatches.map((match) => (
+                {playoffMatches.map((match) => (
                   <MatchCard key={match.id} match={match} />
                 ))}
               </div>
@@ -699,6 +1034,44 @@ function MatchList() {
                       <option key={team.id} value={team.name} />
                     ))}
                   </datalist>
+
+                  <div className="match-form-row">
+                    <label>
+                      Стадия
+                      <select
+                        value={matchForm.stageType}
+                        onChange={(event) =>
+                          setMatchForm((currentForm) => ({
+                            ...currentForm,
+                            stageType: event.target.value as MatchFormState["stageType"],
+                          }))
+                        }
+                      >
+                        <option value="group">Групповой этап</option>
+                        <option value="playoff">Playoff / showmatch</option>
+                      </select>
+                    </label>
+
+                    <label>
+                      Группа
+                      <select
+                        value={matchForm.groupName}
+                        onChange={(event) =>
+                          setMatchForm((currentForm) => ({
+                            ...currentForm,
+                            groupName: event.target.value,
+                          }))
+                        }
+                        disabled={matchForm.stageType !== "group"}
+                      >
+                        {GROUP_OPTIONS.map((groupName) => (
+                          <option key={groupName} value={groupName}>
+                            Группа {groupName}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
 
                   <div className="match-form-row">
                     <label>

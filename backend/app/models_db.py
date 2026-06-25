@@ -57,6 +57,7 @@ class Team(Base):
     )
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     seed: Mapped[int] = mapped_column(Integer, default=0)
+    group_name: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
 
     tournament: Mapped["Tournament"] = relationship(back_populates="teams")
 
@@ -181,6 +182,8 @@ class Match(Base):
     status: Mapped[str] = mapped_column(String(20), default="scheduled")
     timer_seconds: Mapped[int] = mapped_column(Integer, default=0)
     sport: Mapped[str] = mapped_column(String(50), default="football")
+    stage_type: Mapped[str] = mapped_column(String(20), default="group")
+    group_name: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
 
     round_index: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     round_name: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
@@ -195,6 +198,8 @@ class Match(Base):
     # Dota 2 specific fields
     duration: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     radiant_win: Mapped[Optional[bool]] = mapped_column(nullable=True, default=None)
+    home_kills: Mapped[int] = mapped_column(Integer, default=0)
+    away_kills: Mapped[int] = mapped_column(Integer, default=0)
     dota_match_id: Mapped[Optional[str]] = mapped_column(String(20), nullable=True, unique=True)
     first_blood_time: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
