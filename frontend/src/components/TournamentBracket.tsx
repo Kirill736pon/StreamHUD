@@ -2,8 +2,17 @@ import { Link } from "react-router-dom";
 import type { BracketMatch, TournamentBracketData } from "../api/client";
 import "./TournamentBracket.css";
 
+type BracketSlotPayload = {
+  slotKey: string;
+  label: string;
+  roundName: string;
+  roundIndex: number;
+  bracketOrder: number;
+};
+
 type TournamentBracketProps = {
   data: TournamentBracketData;
+  onAssignSlot?: (slot: BracketSlotPayload) => void;
 };
 
 function getStatusLabel(status: string) {
@@ -37,16 +46,37 @@ function isByeMatch(match?: BracketMatch) {
   );
 }
 
+function isPlaceholderTeam(teamName?: string | null) {
+  if (!teamName) return true;
+
+  const normalizedTeamName = teamName.trim().toLowerCase();
+
+  return normalizedTeamName === "tbd" || normalizedTeamName.startsWith("winner ");
+}
+
+function isEmptyBracketMatch(match?: BracketMatch) {
+  if (!match) return true;
+
+  return isPlaceholderTeam(match.home_team) || isPlaceholderTeam(match.away_team);
+}
+
 function MatchCard({
   match,
   label,
   variant = "default",
+  onAssignSlot,
 }: {
   match?: BracketMatch;
   label: string;
   variant?: "default" | "final";
+  onAssignSlot?: (slot: BracketSlotPayload) => void;
 }) {
-  if (!match) {
+  const isEmpty = isEmptyBracketMatch(match);
+
+  if (!match || isEmpty) {
+    const homeLabel = match?.home_team ?? "TBD";
+    const awayLabel = match?.away_team ?? "TBD";
+
     return (
       <div className={`bracket-card bracket-card-empty bracket-card-${variant}`}>
         <div className="bracket-card-meta">
@@ -55,14 +85,32 @@ function MatchCard({
         </div>
 
         <div className="bracket-team-row">
-          <span>TBD</span>
+          <span>{homeLabel}</span>
           <strong>0</strong>
         </div>
 
         <div className="bracket-team-row">
-          <span>TBD</span>
+          <span>{awayLabel}</span>
           <strong>0</strong>
         </div>
+
+        {match?.template_slot_key && onAssignSlot && (
+          <button
+            type="button"
+            className="bracket-add-match-button"
+            onClick={() =>
+              onAssignSlot({
+                slotKey: match.template_slot_key as string,
+                label,
+                roundName: match.round_name,
+                roundIndex: match.round_index,
+                bracketOrder: match.bracket_order,
+              })
+            }
+          >
+            + Добавить матч
+          </button>
+        )}
       </div>
     );
   }
@@ -109,7 +157,13 @@ function MatchCard({
   );
 }
 
-function BracketEightTeams({ data }: { data: TournamentBracketData }) {
+function BracketEightTeams({
+  data,
+  onAssignSlot,
+}: {
+  data: TournamentBracketData;
+  onAssignSlot?: (slot: BracketSlotPayload) => void;
+}) {
   const qf1 = getMatch(data, 1, 1);
   const qf2 = getMatch(data, 1, 2);
   const qf3 = getMatch(data, 1, 3);
@@ -135,37 +189,48 @@ function BracketEightTeams({ data }: { data: TournamentBracketData }) {
       <div className="line line-right-final" />
 
       <div className="bracket-node node-8-qf-left-1">
-        <MatchCard match={qf1} label="QF #1" />
+        <MatchCard match={qf1} label="QF #1" onAssignSlot={onAssignSlot} />
       </div>
 
       <div className="bracket-node node-8-qf-left-2">
-        <MatchCard match={qf2} label="QF #2" />
+        <MatchCard match={qf2} label="QF #2" onAssignSlot={onAssignSlot} />
       </div>
 
       <div className="bracket-node node-8-sf-left">
-        <MatchCard match={sf1} label="SF #1" />
+        <MatchCard match={sf1} label="SF #1" onAssignSlot={onAssignSlot} />
       </div>
 
       <div className="bracket-node node-8-final">
-        <MatchCard match={final} label="Final" variant="final" />
+        <MatchCard
+          match={final}
+          label="Final"
+          variant="final"
+          onAssignSlot={onAssignSlot}
+        />
       </div>
 
       <div className="bracket-node node-8-sf-right">
-        <MatchCard match={sf2} label="SF #2" />
+        <MatchCard match={sf2} label="SF #2" onAssignSlot={onAssignSlot} />
       </div>
 
       <div className="bracket-node node-8-qf-right-1">
-        <MatchCard match={qf3} label="QF #3" />
+        <MatchCard match={qf3} label="QF #3" onAssignSlot={onAssignSlot} />
       </div>
 
       <div className="bracket-node node-8-qf-right-2">
-        <MatchCard match={qf4} label="QF #4" />
+        <MatchCard match={qf4} label="QF #4" onAssignSlot={onAssignSlot} />
       </div>
     </div>
   );
 }
 
-function BracketFourTeams({ data }: { data: TournamentBracketData }) {
+function BracketFourTeams({
+  data,
+  onAssignSlot,
+}: {
+  data: TournamentBracketData;
+  onAssignSlot?: (slot: BracketSlotPayload) => void;
+}) {
   const sf1 = getMatch(data, 1, 1);
   const sf2 = getMatch(data, 1, 2);
   const final = getMatch(data, 2, 1);
@@ -176,21 +241,55 @@ function BracketFourTeams({ data }: { data: TournamentBracketData }) {
       <div className="line line-4-right-final" />
 
       <div className="bracket-node node-4-sf-left">
-        <MatchCard match={sf1} label="SF #1" />
+        <MatchCard match={sf1} label="SF #1" onAssignSlot={onAssignSlot} />
       </div>
 
       <div className="bracket-node node-4-final">
-        <MatchCard match={final} label="Final" variant="final" />
+        <MatchCard
+          match={final}
+          label="Final"
+          variant="final"
+          onAssignSlot={onAssignSlot}
+        />
       </div>
 
       <div className="bracket-node node-4-sf-right">
-        <MatchCard match={sf2} label="SF #2" />
+        <MatchCard match={sf2} label="SF #2" onAssignSlot={onAssignSlot} />
       </div>
     </div>
   );
 }
 
-function GenericBracket({ data }: { data: TournamentBracketData }) {
+function BracketTwoTeams({
+  data,
+  onAssignSlot,
+}: {
+  data: TournamentBracketData;
+  onAssignSlot?: (slot: BracketSlotPayload) => void;
+}) {
+  const final = getMatch(data, 1, 1);
+
+  return (
+    <div className="bracket-board bracket-board-2">
+      <div className="bracket-node node-2-final">
+        <MatchCard
+          match={final}
+          label="Final"
+          variant="final"
+          onAssignSlot={onAssignSlot}
+        />
+      </div>
+    </div>
+  );
+}
+
+function GenericBracket({
+  data,
+  onAssignSlot,
+}: {
+  data: TournamentBracketData;
+  onAssignSlot?: (slot: BracketSlotPayload) => void;
+}) {
   return (
     <div className="generic-bracket-grid">
       {data.rounds.map((round) => (
@@ -206,6 +305,7 @@ function GenericBracket({ data }: { data: TournamentBracketData }) {
                 key={match.id}
                 match={match}
                 label={`Match #${match.bracket_order}`}
+                onAssignSlot={onAssignSlot}
               />
             ))}
           </div>
@@ -215,7 +315,8 @@ function GenericBracket({ data }: { data: TournamentBracketData }) {
   );
 }
 
-function TournamentBracket({ data }: TournamentBracketProps) {
+function TournamentBracket({ data, onAssignSlot }: TournamentBracketProps) {
+  const isTwoTeamBracket = data.template_id === "single-elimination-2";
   const isFourTeamBracket = data.template_id === "single-elimination-4";
   const isEightTeamBracket = data.template_id === "single-elimination-8";
 
@@ -223,7 +324,7 @@ function TournamentBracket({ data }: TournamentBracketProps) {
     <section className="tournament-bracket-section">
       <div className="tournament-bracket-header">
         <div>
-          <p className="tournament-bracket-kicker">Adaptive bracket</p>
+          <p className="tournament-bracket-kicker">Manual bracket setup</p>
           <h2>Турнирная сетка</h2>
           <span>
             {data.tournament_title} · {data.teams.length} команд ·{" "}
@@ -233,11 +334,18 @@ function TournamentBracket({ data }: TournamentBracketProps) {
       </div>
 
       <div className="tournament-bracket-scroll">
-        {isFourTeamBracket && <BracketFourTeams data={data} />}
-        {isEightTeamBracket && <BracketEightTeams data={data} />}
+        {isTwoTeamBracket && (
+          <BracketTwoTeams data={data} onAssignSlot={onAssignSlot} />
+        )}
+        {isFourTeamBracket && (
+          <BracketFourTeams data={data} onAssignSlot={onAssignSlot} />
+        )}
+        {isEightTeamBracket && (
+          <BracketEightTeams data={data} onAssignSlot={onAssignSlot} />
+        )}
 
-        {!isFourTeamBracket && !isEightTeamBracket && (
-          <GenericBracket data={data} />
+        {!isTwoTeamBracket && !isFourTeamBracket && !isEightTeamBracket && (
+          <GenericBracket data={data} onAssignSlot={onAssignSlot} />
         )}
       </div>
     </section>

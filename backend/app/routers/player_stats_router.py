@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import PlayerStatsCreate, PlayerStatsUpdate, PlayerStatsResponse
 from app.models_db import PlayerStats, Match
 from app.database import get_db
+from app.ws_manager import ws_manager
 
 router = APIRouter(prefix="/api/matches/{match_id}/players", tags=["players"])
 profile_router = APIRouter(prefix="/api/players", tags=["players"])
@@ -17,14 +18,32 @@ def _to_response(ps: PlayerStats) -> PlayerStatsResponse:
         player_name=ps.player_name,
         team=ps.team,
         role=ps.role,
-        hero=ps.hero,
-        goals=ps.goals,
+        hero_id=ps.hero_id,
+        hero_name=ps.hero_name,
+        player_slot=ps.player_slot,
+        lane_role=ps.lane_role,
+        kills=ps.kills,
+        deaths=ps.deaths,
         assists=ps.assists,
+        level=ps.level,
+        gold_per_min=ps.gold_per_min,
+        xp_per_min=ps.xp_per_min,
+        net_worth=ps.net_worth,
+        last_hits=ps.last_hits,
+        denies=ps.denies,
+        hero_damage=ps.hero_damage,
+        tower_damage=ps.tower_damage,
+        hero_healing=ps.hero_healing,
+        goals=ps.goals,
         yellow_cards=ps.yellow_cards,
         red_cards=ps.red_cards,
         shots=ps.shots,
         shots_on_target=ps.shots_on_target,
     )
+
+
+def _legacy_stat(value: int | None) -> int:
+    return value if value is not None else 0
 
 
 async def _check_match(match_id: str, db: AsyncSession):
@@ -56,18 +75,38 @@ async def create_player(
         player_name=data.player_name,
         team=data.team,
         role=data.role,
-        hero=data.hero,
-        goals=data.goals,
+        hero_id=data.hero_id,
+        hero_name=data.hero_name,
+        player_slot=data.player_slot,
+        lane_role=data.lane_role,
+        kills=data.kills,
+        deaths=data.deaths,
         assists=data.assists,
-        yellow_cards=data.yellow_cards,
-        red_cards=data.red_cards,
-        shots=data.shots,
-        shots_on_target=data.shots_on_target,
+        level=data.level,
+        gold_per_min=data.gold_per_min,
+        xp_per_min=data.xp_per_min,
+        net_worth=data.net_worth,
+        last_hits=data.last_hits,
+        denies=data.denies,
+        hero_damage=data.hero_damage,
+        tower_damage=data.tower_damage,
+        hero_healing=data.hero_healing,
+        goals=_legacy_stat(data.goals),
+        yellow_cards=_legacy_stat(data.yellow_cards),
+        red_cards=_legacy_stat(data.red_cards),
+        shots=_legacy_stat(data.shots),
+        shots_on_target=_legacy_stat(data.shots_on_target),
     )
     db.add(stats)
     await db.commit()
     await db.refresh(stats)
-    return _to_response(stats)
+    response = _to_response(stats)
+
+    await ws_manager.broadcast_to_channel(
+        f"match:{match_id}", "player_created", response.model_dump()
+    )
+
+    return response
 
 
 @router.get("/{player_id}", response_model=PlayerStatsResponse)
@@ -101,7 +140,13 @@ async def update_player(
 
     await db.commit()
     await db.refresh(stats)
-    return _to_response(stats)
+    response = _to_response(stats)
+
+    await ws_manager.broadcast_to_channel(
+        f"match:{match_id}", "player_updated", response.model_dump()
+    )
+
+    return response
 
 
 @router.delete("/{player_id}", status_code=204)
@@ -116,6 +161,10 @@ async def delete_player(
 
     await db.delete(stats)
     await db.commit()
+
+    await ws_manager.broadcast_to_channel(
+        f"match:{match_id}", "player_deleted", {"id": player_id}
+    )
 
 
 @profile_router.get("/{player_id}", response_model=PlayerStatsResponse)

@@ -1,4 +1,5 @@
 import os
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -9,14 +10,22 @@ from app.database import async_session, init_db
 from app.models_db import User
 from app.routers import (
     auth_router,
+    dota_router,
     matches_router,
     overlay_router,
     player_stats_router,
     score_timer_router,
     tournament_bracket_router,
     tournaments_router,
+    ws_router,
 )
 from app.services.bracket_service import seed_bracket_templates
+
+
+logging.basicConfig(
+    level=os.getenv("LOG_LEVEL", "INFO").upper(),
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+)
 
 
 async def seed_demo_data():
@@ -56,6 +65,7 @@ else:
         "http://localhost:3000",
         "http://10.93.26.177:5173",
         "http://10.93.26.177",
+        "null",
     ]
 
 app.add_middleware(
@@ -74,6 +84,8 @@ app.include_router(player_stats_router.router)
 app.include_router(player_stats_router.profile_router)
 app.include_router(overlay_router.router)
 app.include_router(tournament_bracket_router.router)
+app.include_router(dota_router.router)
+app.include_router(ws_router.router)
 
 
 @app.get("/api/health")

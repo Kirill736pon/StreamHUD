@@ -2,12 +2,12 @@
 
 ## Overview
 
-StreamHUD uses a simple client-server architecture:
+StreamHUD uses a client-server architecture with real-time WebSocket push:
 
 ```text
 Browser / Operator UI
         |
-        | HTTP REST API
+        | HTTP REST API + WebSocket (/ws)
         v
 FastAPI backend
         |
@@ -25,6 +25,7 @@ Main responsibilities:
 - render admin/operator UI;
 - manage page routing;
 - call backend REST API;
+- subscribe to WebSocket channels for real-time updates;
 - display tournament, match, player, score, timer, and overlay data;
 - provide MVP demo flow.
 
@@ -33,7 +34,7 @@ Important folders:
 ```text
 frontend/src/api/          API client code
 frontend/src/components/   reusable UI components
-frontend/src/context/      shared frontend context
+frontend/src/context/      shared frontend context (Auth + WebSocket)
 frontend/src/data/         mock/demo data where still used
 frontend/src/pages/        route-level pages
 frontend/src/types/        shared TypeScript types
@@ -46,7 +47,9 @@ The backend is a FastAPI application with SQLAlchemy models and SQLite storage f
 Main responsibilities:
 
 - provide REST API endpoints;
+- provide WebSocket endpoint for real-time push updates;
 - store tournaments, teams, matches, player stats, and overlay configuration;
+- broadcast state changes to connected WebSocket clients;
 - seed demo admin user and bracket templates;
 - expose Swagger UI for API inspection.
 
@@ -57,9 +60,21 @@ backend/app/main.py          FastAPI application entry point
 backend/app/database.py      database initialization/session handling
 backend/app/models.py        Pydantic API schemas
 backend/app/models_db.py     SQLAlchemy database models
+backend/app/ws_manager.py    WebSocket connection manager and broadcast
 backend/app/routers/         API route modules
+backend/app/routers/ws_router.py  WebSocket endpoint (/ws)
 backend/app/services/        business/domain services
 ```
+
+## WebSocket real-time updates
+
+The backend broadcasts state changes to WebSocket clients via channel-based pub/sub:
+
+- Clients connect to `/ws` and subscribe to channels:
+  - `tournament:<id>` — receives match/score/timer/dota updates for a tournament
+  - `match:<id>` — receives score/timer/player/overlay/dota updates for a match
+- Event types: `match_created`, `match_updated`, `match_deleted`, `score_updated`, `timer_updated`, `player_created`, `player_updated`, `player_deleted`, `overlay_config_updated`, `dota_match_synced`
+- Frontend `WebSocketProvider` auto-reconnects on disconnect; pages subscribe/unsubscribe via React context
 
 ## Data model summary
 
@@ -77,15 +92,18 @@ Core entities:
 
 ```text
 Admin opens frontend
-  -> frontend calls backend API
+  -> frontend calls backend API (initial load)
+  -> frontend subscribes to WebSocket channels (real-time)
   -> backend reads/writes SQLite data
   -> frontend renders updated state
-  -> overlay preview reads match data from backend
+  -> when data changes on server, backend pushes WS event
+  -> frontend receives event and updates UI without refresh
+  -> overlay preview receives push updates (no polling needed)
 ```
 
 ## MVP design decisions
 
-- REST API is enough for MVP v0. Real-time updates can be added later through WebSocket or Server-Sent Events.
+- Real-time updates use WebSocket with channel-based pub/sub (completed US-05).
 - SQLite is enough for local/course MVP. Production can later move to PostgreSQL.
 - Authentication is intentionally simple for MVP demo and must be improved before production use.
 - Public repository contains only sanitized and redistributable materials.

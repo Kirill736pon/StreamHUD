@@ -46,6 +46,20 @@ export type BackendTeam = {
   id: string;
   name: string;
   seed: number;
+  group_name?: string | null;
+};
+
+export type GroupStandingRow = {
+  team_id: string;
+  team_name: string;
+  group_name: string;
+  played: number;
+  wins: number;
+  losses: number;
+  score_for: number;
+  score_against: number;
+  score_diff: number;
+  rank: number;
 };
 
 export type TournamentCreatePayload = {
@@ -67,15 +81,25 @@ export type BackendMatch = {
   status: MatchStatus | string;
   timer_seconds: number;
   sport: string;
+  stage_type?: "group" | "playoff" | string;
+  group_name?: string | null;
   created_at: string;
   start_time?: string | null;
   tournament_id?: string | null;
   bracket_id?: string | null;
+  template_slot_key?: string | null;
   round_index?: number | null;
   round_name?: string | null;
   bracket_order?: number | null;
   next_match_id?: string | null;
   next_match_slot?: string | null;
+  // Dota 2 fields
+  duration?: number | null;
+  radiant_win?: boolean | null;
+  home_kills?: number;
+  away_kills?: number;
+  dota_match_id?: string | null;
+  first_blood_time?: number | null;
 };
 
 export type MatchUpdatePayload = Partial<{
@@ -93,35 +117,73 @@ export type MatchCreatePayload = {
   start_time?: string | null;
   sport?: string;
   match_format?: "BO1" | "BO3";
+  stage_type?: "group" | "playoff" | string;
+  group_name?: string | null;
+};
+
+export type DotaResultPayload = {
+  home_score: number;
+  away_score: number;
+  home_kills: number;
+  away_kills: number;
+  duration?: number | null;
 };
 
 export type BackendPlayerStats = {
   id: string;
   match_id: string;
   player_name: string;
-  team: "home" | "away" | string;
+  team: "home" | "away" | "radiant" | "dire" | string;
   role: string;
-  hero: string;
-  goals: number;
+  hero_id: number | null;
+  hero_name: string;
+  player_slot: number | null;
+  lane_role: number | null;
+  kills: number;
+  deaths: number;
   assists: number;
-  yellow_cards: number;
-  red_cards: number;
-  shots: number;
-  shots_on_target: number;
+  level: number | null;
+  gold_per_min: number | null;
+  xp_per_min: number | null;
+  net_worth: number | null;
+  last_hits: number | null;
+  denies: number | null;
+  hero_damage: number | null;
+  tower_damage: number | null;
+  hero_healing: number | null;
+  goals: number | null;
+  yellow_cards: number | null;
+  red_cards: number | null;
+  shots: number | null;
+  shots_on_target: number | null;
 };
 
 export type PlayerStatsCreatePayload = {
   match_id?: string;
   player_name: string;
-  team: "home" | "away" | string;
+  team: "home" | "away" | "radiant" | "dire" | string;
   role?: string;
-  hero?: string;
-  goals?: number;
+  hero_id?: number | null;
+  hero_name?: string;
+  player_slot?: number | null;
+  lane_role?: number | null;
+  kills?: number;
+  deaths?: number;
   assists?: number;
-  yellow_cards?: number;
-  red_cards?: number;
-  shots?: number;
-  shots_on_target?: number;
+  level?: number | null;
+  gold_per_min?: number | null;
+  xp_per_min?: number | null;
+  net_worth?: number | null;
+  last_hits?: number | null;
+  denies?: number | null;
+  hero_damage?: number | null;
+  tower_damage?: number | null;
+  hero_healing?: number | null;
+  goals?: number | null;
+  yellow_cards?: number | null;
+  red_cards?: number | null;
+  shots?: number | null;
+  shots_on_target?: number | null;
 };
 
 export type PlayerStatsUpdatePayload = Partial<
@@ -130,9 +192,23 @@ export type PlayerStatsUpdatePayload = Partial<
     | "player_name"
     | "team"
     | "role"
-    | "hero"
-    | "goals"
+    | "hero_id"
+    | "hero_name"
+    | "player_slot"
+    | "lane_role"
+    | "kills"
+    | "deaths"
     | "assists"
+    | "level"
+    | "gold_per_min"
+    | "xp_per_min"
+    | "net_worth"
+    | "last_hits"
+    | "denies"
+    | "hero_damage"
+    | "tower_damage"
+    | "hero_healing"
+    | "goals"
     | "yellow_cards"
     | "red_cards"
     | "shots"
@@ -151,6 +227,10 @@ export type OverlayConfig = {
   selected_player_ids: string[];
   home_camera_url: string;
   away_camera_url: string;
+  player_camera_urls: Record<string, string>;
+  caster_camera_url: string;
+  waiting_stage_label: string;
+  waiting_timer_seconds: number | null;
   theme: HudTheme;
   selected_player_id: string;
   selected_stats_mode: HudStatsMode;
@@ -191,6 +271,55 @@ export function getTournamentTeamsRequest(tournamentId: string) {
   return request<BackendTeam[]>(`/api/tournaments/${tournamentId}/teams`);
 }
 
+export function updateTournamentTeamGroupRequest(
+  tournamentId: string,
+  teamId: string,
+  groupName: string | null
+) {
+  return request<BackendTeam>(
+    `/api/tournaments/${tournamentId}/teams/${teamId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ group_name: groupName }),
+    }
+  );
+}
+
+export function autoAssignTournamentGroupsRequest(
+  tournamentId: string,
+  groupCount = 2
+) {
+  return request<BackendTeam[]>(
+    `/api/tournaments/${tournamentId}/groups/auto`,
+    {
+      method: "POST",
+      body: JSON.stringify({ group_count: groupCount }),
+    }
+  );
+}
+
+export function getTournamentGroupStandingsRequest(tournamentId: string) {
+  return request<GroupStandingRow[]>(
+    `/api/tournaments/${tournamentId}/groups/standings`
+  );
+}
+
+export function createPlayoffFromGroupsRequest(
+  tournamentId: string,
+  payload: { playoff_size?: 2 | 4 | 8; qualifiers_per_group?: number } = {}
+) {
+  return request<TournamentBracketData>(
+    `/api/tournaments/${tournamentId}/playoff/from-groups`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        qualifiers_per_group: payload.qualifiers_per_group ?? 2,
+        playoff_size: payload.playoff_size ?? 4,
+      }),
+    }
+  );
+}
+
 export function createTournamentRequest(payload: TournamentCreatePayload) {
   return request<BackendTournament>("/api/tournaments", {
     method: "POST",
@@ -225,11 +354,27 @@ export function createMatchRequest(payload: MatchCreatePayload) {
   });
 }
 
+export function deleteMatchRequest(matchId: string) {
+  return request<void>(`/api/matches/${matchId}`, {
+    method: "DELETE",
+  });
+}
+
 export function updateMatchRequest(
   matchId: string,
   payload: MatchUpdatePayload
 ) {
   return request<BackendMatch>(`/api/matches/${matchId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function applyDotaResultRequest(
+  matchId: string,
+  payload: DotaResultPayload
+) {
+  return request<BackendMatch>(`/api/matches/${matchId}/dota/result`, {
     method: "PATCH",
     body: JSON.stringify(payload),
   });
@@ -331,6 +476,7 @@ export type BracketTeam = {
 
 export type BracketMatch = {
   id: string;
+  template_slot_key?: string | null;
   round_index: number;
   round_name: string;
   bracket_order: number;
@@ -371,4 +517,157 @@ export function generateDemoBracketRequest(tournamentId: string) {
       method: "POST",
     }
   );
+}
+
+export function assignMatchToBracketRequest(
+  tournamentId: string,
+  matchId: string,
+  slotKey: string
+) {
+  return request<TournamentBracketData>(
+    `/api/tournaments/${tournamentId}/bracket/assign`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        match_id: matchId,
+        slot_key: slotKey,
+      }),
+    }
+  );
+}
+
+// --- Dota 2 GSI (Game State Integration) --- //
+
+export type GsiProvider = {
+  name: string;
+  appid: number;
+  version: number;
+  steamid: string;
+};
+
+export type GsiMap = {
+  game_state?: string;
+  clock_time?: number;
+  radiant_score?: number;
+  dire_score?: number;
+  customgamename?: string;
+};
+
+export type GsiPlayer = {
+  name?: string;
+  steamid?: string;
+  accountid?: string;
+  team?: string;
+  team_name?: string;
+  hero_name?: string;
+  hero_id?: number;
+  gold?: number;
+  kills?: number;
+  deaths?: number;
+  assists?: number;
+  last_hits?: number;
+  denies?: number;
+  net_worth?: number;
+  gpm?: number;
+  xpm?: number;
+  player_slot?: number;
+  slot?: number;
+};
+
+export type GsiHero = {
+  name?: string;
+  id?: number;
+  level?: number;
+  alive?: boolean;
+  health?: number;
+  max_health?: number;
+  selected_unit?: boolean;
+};
+
+export type GsiSpectatorHeroTeams = {
+  team2?: Record<string, GsiHero>;
+  team3?: Record<string, GsiHero>;
+};
+
+export type GsiSpectatorPlayerTeams = {
+  team2?: Record<string, GsiPlayer>;
+  team3?: Record<string, GsiPlayer>;
+};
+
+export type GsiState = {
+  provider?: GsiProvider;
+  map?: GsiMap;
+  player?: GsiPlayer | GsiSpectatorPlayerTeams;
+  hero?: GsiHero | GsiSpectatorHeroTeams;
+  allplayers?: Record<string, GsiPlayer>;
+};
+
+export type GsiObservedPlayer = {
+  nickname?: string | null;
+  steamid?: string | null;
+  accountid?: string | null;
+  team?: string | null;
+  player_slot?: number | null;
+  hero_id?: number | null;
+  hero_name?: string | null;
+  kills?: number | null;
+  deaths?: number | null;
+  assists?: number | null;
+  net_worth?: number | null;
+  last_hits?: number | null;
+};
+
+export type GsiStatus = {
+  connected: boolean;
+  nickname: string | null;
+  observed_player?: GsiObservedPlayer;
+  state?: GsiState;
+};
+
+export type GsiDebugPlayerSummary = {
+  key?: string;
+  name?: string;
+  team?: string;
+  slot?: number | null;
+  hero_id?: number | null;
+  hero_name?: string | null;
+};
+
+export type GsiDebugStateSummary = {
+  keys?: string[];
+  provider?: Partial<GsiProvider>;
+  map?: Partial<GsiMap> & {
+    name?: string;
+    matchid?: string;
+  };
+  top_level_player?: Partial<GsiPlayer>;
+  top_level_hero?: Partial<GsiHero>;
+  allplayers_count?: number;
+  allplayers?: GsiDebugPlayerSummary[];
+};
+
+export type GsiDebugSnapshot = {
+  connected: boolean;
+  last_update_ts?: number | null;
+  seconds_since_update?: number | null;
+  incoming_payload?: GsiDebugStateSummary;
+  outgoing_payload?: {
+    nickname?: string | null;
+    connected?: boolean;
+    observed_player?: GsiObservedPlayer;
+    state?: GsiDebugStateSummary;
+  };
+  current_state?: GsiDebugStateSummary;
+};
+
+export function getGsiStateRequest() {
+  return request<GsiState>("/api/dota/gsi/state");
+}
+
+export function getGsiStatusRequest() {
+  return request<GsiStatus>("/api/dota/gsi/status");
+}
+
+export function getGsiDebugRequest() {
+  return request<GsiDebugSnapshot>("/api/dota/gsi/debug");
 }

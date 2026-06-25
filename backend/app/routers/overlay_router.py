@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import OverlayConfig, OverlayData, MatchResponse, PlayerStatsResponse
 from app.models_db import Match, PlayerStats
 from app.database import get_db
+from app.ws_manager import ws_manager
 
 router = APIRouter(prefix="/api/matches/{match_id}/overlay", tags=["overlay"])
 
@@ -19,15 +20,24 @@ def _match_to_response(m: Match) -> MatchResponse:
         status=m.status,
         timer_seconds=m.timer_seconds,
         sport=m.sport,
+        stage_type=m.stage_type,
+        group_name=m.group_name,
         created_at=m.created_at,
         start_time=m.start_time,
         tournament_id=m.tournament_id,
         bracket_id=m.bracket_id,
+        template_slot_key=m.template_slot_key,
         round_index=m.round_index,
         round_name=m.round_name,
         bracket_order=m.bracket_order,
         next_match_id=m.next_match_id,
         next_match_slot=m.next_match_slot,
+        duration=m.duration,
+        radiant_win=m.radiant_win,
+        home_kills=m.home_kills,
+        away_kills=m.away_kills,
+        dota_match_id=m.dota_match_id,
+        first_blood_time=m.first_blood_time,
     )
 
 
@@ -38,9 +48,23 @@ def _player_to_response(ps: PlayerStats) -> PlayerStatsResponse:
         player_name=ps.player_name,
         team=ps.team,
         role=ps.role,
-        hero=ps.hero,
-        goals=ps.goals,
+        hero_id=ps.hero_id,
+        hero_name=ps.hero_name,
+        player_slot=ps.player_slot,
+        lane_role=ps.lane_role,
+        kills=ps.kills,
+        deaths=ps.deaths,
         assists=ps.assists,
+        level=ps.level,
+        gold_per_min=ps.gold_per_min,
+        xp_per_min=ps.xp_per_min,
+        net_worth=ps.net_worth,
+        last_hits=ps.last_hits,
+        denies=ps.denies,
+        hero_damage=ps.hero_damage,
+        tower_damage=ps.tower_damage,
+        hero_healing=ps.hero_healing,
+        goals=ps.goals,
         yellow_cards=ps.yellow_cards,
         red_cards=ps.red_cards,
         shots=ps.shots,
@@ -55,6 +79,10 @@ DEFAULT_OVERLAY_CONFIG = {
     "selected_player_ids": [],
     "home_camera_url": "",
     "away_camera_url": "",
+    "player_camera_urls": {},
+    "caster_camera_url": "",
+    "waiting_stage_label": "",
+    "waiting_timer_seconds": None,
     "theme": "red",
     "selected_player_id": "radiant-1",
     "selected_stats_mode": "full",
@@ -120,5 +148,9 @@ async def update_overlay_config(
     config = _get_config(match_id)
     config.update(data.model_dump(exclude_unset=True))
     _overlay_configs[match_id] = config
+
+    await ws_manager.broadcast_to_channel(
+        f"match:{match_id}", "overlay_config_updated", OverlayConfig(**config).model_dump()
+    )
 
     return OverlayConfig(**config)

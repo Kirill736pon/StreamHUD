@@ -176,6 +176,92 @@
   background: rgba(255, 120, 40, 0.12);
 }
 
+.dota-score-board {
+  grid-template-columns: minmax(250px, 1fr) minmax(220px, 300px) minmax(250px, 1fr);
+  align-items: stretch;
+}
+
+.dota-score-team {
+  align-content: start;
+  justify-items: stretch;
+}
+
+.dota-score-team h2 {
+  text-align: center;
+}
+
+.dota-team-metrics {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dota-team-metrics label,
+.dota-match-summary {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dota-team-metrics span,
+.dota-match-summary-label {
+  color: rgba(236, 242, 252, 0.68);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.dota-team-metrics input,
+.dota-duration-input {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  border: 1px solid rgba(0, 220, 255, 0.24);
+  border-radius: 10px;
+  outline: none;
+  background: rgba(4, 13, 27, 0.78);
+  color: #ffffff;
+  padding: 0 12px;
+  font-size: 16px;
+  font-weight: 900;
+  text-align: center;
+}
+
+.score-team-b .dota-team-metrics input {
+  border-color: rgba(255, 120, 40, 0.3);
+}
+
+.dota-duration-input::placeholder {
+  color: rgba(226, 233, 245, 0.34);
+}
+
+.dota-match-summary {
+  justify-items: center;
+  align-content: start;
+}
+
+.dota-match-summary .main-score {
+  font-size: 46px;
+}
+
+.dota-match-summary small {
+  color: rgba(236, 242, 252, 0.66);
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.dota-match-summary .dota-result-status {
+  min-width: 116px;
+}
+
+.dota-match-summary .dota-result-error {
+  max-width: 100%;
+  text-align: center;
+}
+
 .main-score {
   display: flex;
   align-items: baseline;
@@ -560,6 +646,156 @@
 
 .backend-message.error {
   color: #ff9b44;
+}
+
+.dota-result-panel {
+  display: grid;
+  gap: 16px;
+  margin-top: 28px;
+  padding: 22px 24px;
+  border: 1px solid rgba(44, 255, 178, 0.24);
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgba(8, 31, 45, 0.95), rgba(5, 18, 35, 0.96));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.03),
+    0 22px 42px rgba(0, 0, 0, 0.22);
+}
+
+.dota-result-header,
+.dota-result-footer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.dota-result-header h3 {
+  margin: 0 0 8px;
+  color: #ffffff;
+  font-size: 20px;
+}
+
+.dota-result-header p {
+  max-width: 640px;
+  margin: 0;
+  color: rgba(236, 242, 252, 0.62);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.dota-result-status {
+  min-width: 106px;
+  display: inline-flex;
+  justify-content: center;
+  padding: 9px 12px;
+  border-radius: 999px;
+  background: rgba(44, 255, 178, 0.1);
+  color: #2cffb2;
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.dota-result-status-idle {
+  background: rgba(0, 220, 255, 0.1);
+  color: #35e6ff;
+}
+
+.dota-result-status-saving {
+  background: rgba(255, 155, 68, 0.13);
+  color: #ffb36b;
+}
+
+.dota-result-status-failed {
+  background: rgba(255, 120, 40, 0.14);
+  color: #ff9b44;
+}
+
+.dota-result-error {
+  margin: 0;
+  color: #ff9b44;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.dota-result-grid {
+  display: grid;
+  grid-template-columns: 1.3fr repeat(3, minmax(130px, 1fr));
+  gap: 12px;
+}
+
+.dota-result-grid label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dota-result-grid span,
+.dota-result-footer span {
+  color: rgba(236, 242, 252, 0.68);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.dota-result-grid input,
+.dota-result-grid select {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  border: 1px solid rgba(44, 255, 178, 0.22);
+  border-radius: 10px;
+  outline: none;
+  background: rgba(4, 13, 27, 0.76);
+  color: #ffffff;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.dota-result-grid input::placeholder {
+  color: rgba(226, 233, 245, 0.34);
+}
+
+.dota-result-footer {
+  align-items: center;
+  padding-top: 2px;
+}
+
+.dota-result-footer div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.dota-result-footer strong {
+  color: #ffffff;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.dota-result-save {
+  min-height: 42px;
+  border: none;
+  border-radius: 10px;
+  padding: 0 16px;
+  background: linear-gradient(90deg, #05dbff 0%, #2cffb2 100%);
+  color: #03101c;
+  font-size: 13px;
+  font-weight: 950;
+  transition: 0.2s ease;
+}
+
+.dota-result-save:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.dota-result-save:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .player-stats-panel {
@@ -956,6 +1192,73 @@
   gap: 10px;
 }
 
+.hud-camera-receiver-list {
+  display: grid;
+  gap: 10px;
+}
+
+.hud-camera-receiver-row {
+  grid-template-columns: minmax(180px, 0.34fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px !important;
+  padding: 10px;
+  border: 1px solid rgba(0, 220, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(2, 8, 18, 0.42);
+}
+
+.hud-camera-receiver-row span {
+  overflow: hidden;
+  color: rgba(244, 248, 255, 0.82);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-camera-empty {
+  padding: 12px 14px;
+  border: 1px dashed rgba(0, 220, 255, 0.2);
+  border-radius: 10px;
+  background: rgba(0, 220, 255, 0.04);
+}
+
+.overlay-screen-list {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid rgba(150, 85, 255, 0.22);
+  border-radius: 10px;
+  background: rgba(150, 85, 255, 0.06);
+}
+
+.overlay-screen-list p {
+  color: rgba(236, 242, 252, 0.56);
+  font-size: 13px;
+}
+
+.overlay-screen-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.overlay-screen-button {
+  min-height: 36px;
+  border: 1px solid rgba(150, 85, 255, 0.34);
+  border-radius: 9px;
+  padding: 0 10px;
+  background: rgba(150, 85, 255, 0.1);
+  color: #d9c8ff;
+  font-size: 12px;
+  font-weight: 900;
+  transition: 0.2s ease;
+}
+
+.overlay-screen-button:hover {
+  background: rgba(150, 85, 255, 0.18);
+  color: #ffffff;
+}
+
 .hud-link-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -1072,6 +1375,10 @@
     padding: 18px;
   }
 
+  .dota-score-board {
+    grid-template-columns: 1fr;
+  }
+
   .match-state-panel {
     grid-template-columns: 1fr;
   }
@@ -1125,6 +1432,20 @@
     flex-direction: column;
   }
 
+  .dota-result-header,
+  .dota-result-footer {
+    flex-direction: column;
+  }
+
+  .dota-result-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dota-result-save,
+  .dota-result-status {
+    width: 100%;
+  }
+
   .player-stats-actions {
     width: 100%;
     justify-content: flex-start;
@@ -1155,9 +1476,18 @@
     padding: 18px;
   }
 
+  .dota-team-metrics {
+    grid-template-columns: 1fr;
+  }
+
   .main-score {
     order: -1;
     font-size: 54px;
+  }
+
+  .dota-match-summary .main-score {
+    order: 0;
+    font-size: 44px;
   }
 
   .score-team h2 {
@@ -1189,5 +1519,189 @@
 
   .player-row input {
     text-align: left;
+  }
+}
+
+/* Dota 2 Sync Panel */
+.gsi-status-panel {
+  margin-top: 22px;
+  padding: 18px 22px;
+  border: 1px solid rgba(0, 209, 255, 0.25);
+  border-radius: 10px;
+  background: rgba(4, 18, 37, 0.55);
+}
+
+.gsi-status-header {
+  margin-bottom: 12px;
+}
+
+.gsi-status-header h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  color: #0fdcff;
+}
+
+.gsi-status-header p {
+  margin: 0;
+  font-size: 13px;
+  color: #8b9dc3;
+}
+
+.gsi-status-header code {
+  color: #0fdcff;
+  font-size: 12px;
+  background: rgba(0, 209, 255, 0.1);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.gsi-status-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gsi-status-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.gsi-status-dot.gsi-connected {
+  background: #2cffb2;
+  box-shadow: 0 0 6px rgba(44, 255, 178, 0.8);
+}
+
+.gsi-status-dot.gsi-disconnected {
+  background: #ff4444;
+  box-shadow: 0 0 6px rgba(255, 68, 68, 0.6);
+}
+
+.gsi-nickname-label {
+  color: #8b9dc3;
+  font-size: 14px;
+  margin-left: 8px;
+}
+
+.gsi-nickname-label strong {
+  color: #f4f8ff;
+}
+
+.gsi-debug-panel {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid rgba(0, 209, 255, 0.18);
+  border-radius: 10px;
+  background: rgba(2, 8, 18, 0.42);
+}
+
+.gsi-debug-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gsi-debug-header span,
+.gsi-debug-players > span {
+  color: #0fdcff;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.gsi-debug-header a {
+  color: #7de9ff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.gsi-debug-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.gsi-debug-grid > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid rgba(0, 209, 255, 0.14);
+  border-radius: 9px;
+  background: rgba(4, 18, 37, 0.52);
+}
+
+.gsi-debug-grid span {
+  color: rgba(226, 233, 245, 0.55);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.gsi-debug-grid strong {
+  overflow: hidden;
+  color: #f4f8ff;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gsi-debug-grid small {
+  overflow: hidden;
+  color: rgba(226, 233, 245, 0.58);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gsi-debug-players {
+  display: grid;
+  gap: 8px;
+}
+
+.gsi-debug-players > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gsi-debug-players code {
+  max-width: 260px;
+  overflow: hidden;
+  padding: 5px 7px;
+  border: 1px solid rgba(0, 209, 255, 0.16);
+  border-radius: 6px;
+  background: rgba(0, 209, 255, 0.06);
+  color: rgba(244, 248, 255, 0.76);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* WebSocket status indicator */
+.ws-status {
+  font-size: 11px;
+  margin-left: 6px;
+  color: #0fdcff;
+}
+
+.ws-status .reconnecting {
+  color: #8b9dc3;
+}
+
+@media (max-width: 760px) {
+  .gsi-status-info {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .gsi-debug-grid {
+    grid-template-columns: 1fr;
   }
 }

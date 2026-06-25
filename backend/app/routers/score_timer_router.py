@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import ScoreUpdate, TimerUpdate, MatchResponse
 from app.models_db import Match
 from app.database import get_db
+from app.ws_manager import ws_manager
 
 router = APIRouter(prefix="/api/matches/{match_id}/game", tags=["game"])
 
@@ -19,15 +20,24 @@ def _match_to_response(m: Match) -> MatchResponse:
         status=m.status,
         timer_seconds=m.timer_seconds,
         sport=m.sport,
+        stage_type=m.stage_type,
+        group_name=m.group_name,
         created_at=m.created_at,
         start_time=m.start_time,
         tournament_id=m.tournament_id,
         bracket_id=m.bracket_id,
+        template_slot_key=m.template_slot_key,
         round_index=m.round_index,
         round_name=m.round_name,
         bracket_order=m.bracket_order,
         next_match_id=m.next_match_id,
         next_match_slot=m.next_match_slot,
+        duration=m.duration,
+        radiant_win=m.radiant_win,
+        home_kills=m.home_kills,
+        away_kills=m.away_kills,
+        dota_match_id=m.dota_match_id,
+        first_blood_time=m.first_blood_time,
     )
 
 
@@ -57,7 +67,16 @@ async def update_score(
 
     await db.commit()
     await db.refresh(match)
-    return _match_to_response(match)
+    response = _match_to_response(match)
+
+    await ws_manager.broadcast_to_channel(
+        f"match:{match_id}", "score_updated", response.model_dump()
+    )
+    await ws_manager.broadcast_to_channel(
+        f"tournament:{match.tournament_id}", "score_updated", response.model_dump()
+    )
+
+    return response
 
 
 @router.patch("/timer", response_model=MatchResponse)
@@ -77,4 +96,13 @@ async def update_timer(
 
     await db.commit()
     await db.refresh(match)
-    return _match_to_response(match)
+    response = _match_to_response(match)
+
+    await ws_manager.broadcast_to_channel(
+        f"match:{match_id}", "timer_updated", response.model_dump()
+    )
+    await ws_manager.broadcast_to_channel(
+        f"tournament:{match.tournament_id}", "timer_updated", response.model_dump()
+    )
+
+    return response

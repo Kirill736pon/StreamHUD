@@ -176,7 +176,7 @@ function PlayerProfile() {
   }
 
   const role = normalizeText(player.role);
-  const hero = normalizeText(player.hero);
+  const hero = normalizeText(player.hero_name);
   const teamLabel = getTeamLabel(player, match);
 
   return (
@@ -207,7 +207,7 @@ function PlayerProfile() {
             <div className="player-profile-badges">
               <strong>{role}</strong>
               <strong>{hero}</strong>
-              <strong>KDA {player.goals}/{player.red_cards}/{player.assists}</strong>
+              <strong>KDA {player.kills ?? player.goals ?? 0}/{player.deaths ?? player.red_cards ?? 0}/{player.assists}</strong>
             </div>
           </div>
         </section>
@@ -219,12 +219,12 @@ function PlayerProfile() {
 
           <div className="player-stats profile-stats-grid">
             <div className="player-stat-card">
-              <strong>{player.goals}</strong>
+              <strong>{player.kills ?? player.goals ?? 0}</strong>
               <span>Убийства</span>
             </div>
 
             <div className="player-stat-card">
-              <strong>{player.red_cards}</strong>
+              <strong>{player.deaths ?? player.red_cards ?? 0}</strong>
               <span>Смерти</span>
             </div>
 
@@ -234,17 +234,17 @@ function PlayerProfile() {
             </div>
 
             <div className="player-stat-card">
-              <strong>{player.goals}/{player.red_cards}/{player.assists}</strong>
+              <strong>{player.kills ?? player.goals ?? 0}/{player.deaths ?? player.red_cards ?? 0}/{player.assists}</strong>
               <span>KDA</span>
             </div>
 
             <div className="player-stat-card">
-              <strong>{player.shots}</strong>
+              <strong>{player.net_worth ?? player.shots ?? 0}</strong>
               <span>Ценность</span>
             </div>
 
             <div className="player-stat-card">
-              <strong>{player.shots_on_target}</strong>
+              <strong>{player.last_hits ?? player.shots_on_target ?? 0}</strong>
               <span>Ластхиты</span>
             </div>
           </div>

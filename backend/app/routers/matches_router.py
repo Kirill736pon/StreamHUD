@@ -5,9 +5,10 @@ from fastapi import APIRouter, HTTPException, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import MatchCreate, MatchUpdate, MatchResponse
+from app.models import DotaMatchResultUpdate, MatchCreate, MatchUpdate, MatchResponse
 from app.models_db import Match, Team, Tournament
 from app.database import get_db
+from app.ws_manager import ws_manager
 
 router = APIRouter(prefix="/api/matches", tags=["matches"])
 
@@ -22,15 +23,24 @@ def _match_to_response(m: Match) -> MatchResponse:
         status=m.status,
         timer_seconds=m.timer_seconds,
         sport=m.sport,
+        stage_type=m.stage_type,
+        group_name=m.group_name,
         created_at=m.created_at,
         start_time=m.start_time,
         tournament_id=m.tournament_id,
         bracket_id=m.bracket_id,
+        template_slot_key=m.template_slot_key,
         round_index=m.round_index,
         round_name=m.round_name,
         bracket_order=m.bracket_order,
         next_match_id=m.next_match_id,
         next_match_slot=m.next_match_slot,
+        duration=m.duration,
+        radiant_win=m.radiant_win,
+        home_kills=m.home_kills,
+        away_kills=m.away_kills,
+        dota_match_id=m.dota_match_id,
+        first_blood_time=m.first_blood_time,
     )
 
 
@@ -101,6 +111,8 @@ async def create_match(data: MatchCreate, db: AsyncSession = Depends(get_db)):
         home_team=home_team,
         away_team=away_team,
         sport=data.sport.strip() or tournament.sport if tournament else data.sport.strip() or "football",
+        stage_type=(data.stage_type or "group").strip() or "group",
+        group_name=(data.group_name or "").strip() or None,
         start_time=data.start_time,
         round_index=1,
         round_name=(data.round_name or "").strip() or "Custom match",
@@ -109,7 +121,16 @@ async def create_match(data: MatchCreate, db: AsyncSession = Depends(get_db)):
     db.add(match)
     await db.commit()
     await db.refresh(match)
-    return _match_to_response(match)
+    response = _match_to_response(match)
+
+    await ws_manager.broadcast_to_channel(
+        f"tournament:{match.tournament_id}", "match_created", response.model_dump()
+    )
+    await ws_manager.broadcast_to_channel(
+        f"match:{match.id}", "match_created", response.model_dump()
+    )
+
+    return response
 
 
 @router.get("/{match_id}", response_model=MatchResponse)
@@ -136,7 +157,66 @@ async def update_match(
 
     await db.commit()
     await db.refresh(match)
-    return _match_to_response(match)
+    response = _match_to_response(match)
+
+    await ws_manager.broadcast_to_channel(
+        f"tournament:{match.tournament_id}", "match_updated", response.model_dump()
+    )
+    await ws_manager.broadcast_to_channel(
+        f"match:{match.id}", "match_updated", response.model_dump()
+    )
+
+    return response
+
+
+@router.patch("/{match_id}/dota/result", response_model=MatchResponse)
+async def apply_dota_match_result(
+    match_id: str,
+    data: DotaMatchResultUpdate,
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(Match).where(Match.id == match_id))
+    match = result.scalar_one_or_none()
+    if not match:
+        raise HTTPException(status_code=404, detail="Match not found")
+
+    if data.home_score == data.away_score:
+        raise HTTPException(
+            status_code=400,
+            detail="Won maps must be different to finish a Dota match",
+        )
+
+    radiant_win = data.home_score > data.away_score
+    match.radiant_win = radiant_win
+    match.duration = data.duration
+    match.home_score = data.home_score
+    match.away_score = data.away_score
+    match.home_kills = data.home_kills
+    match.away_kills = data.away_kills
+    match.dota_match_id = None
+    match.first_blood_time = None
+    match.status = "finished"
+    match.winner_team_id = match.home_team_id if radiant_win else match.away_team_id
+
+    if data.duration is not None:
+        match.timer_seconds = data.duration
+
+    await db.commit()
+    await db.refresh(match)
+    response = _match_to_response(match)
+
+    await ws_manager.broadcast_to_channel(
+        f"match:{match.id}", "match_updated", response.model_dump()
+    )
+
+    if match.tournament_id:
+        await ws_manager.broadcast_to_channel(
+            f"tournament:{match.tournament_id}",
+            "match_updated",
+            response.model_dump(),
+        )
+
+    return response
 
 
 @router.delete("/{match_id}", status_code=204)
@@ -148,3 +228,10 @@ async def delete_match(match_id: str, db: AsyncSession = Depends(get_db)):
 
     await db.delete(match)
     await db.commit()
+
+    await ws_manager.broadcast_to_channel(
+        f"tournament:{match.tournament_id}", "match_deleted", {"id": match_id}
+    )
+    await ws_manager.broadcast_to_channel(
+        f"match:{match.id}", "match_deleted", {"id": match_id}
+    )

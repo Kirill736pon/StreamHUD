@@ -1,0 +1,116 @@
+.camera-client-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: #0a0a0a;
+  color: #e0e0e0;
+  font-family: system-ui, sans-serif;
+}
+
+.camera-client-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  background: #111;
+  border-bottom: 1px solid #222;
+}
+
+.camera-client-header h1 {
+  font-size: 18px;
+  margin: 0;
+  color: #fff;
+}
+
+.status-badge {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.status-connecting {
+  background: #444;
+  color: #ccc;
+}
+
+.status-connected {
+  background: #1a5c1a;
+  color: #fff;
+}
+
+.status-error {
+  background: #8b1a1a;
+  color: #fff;
+}
+
+.camera-client-error-msg {
+  padding: 10px 20px;
+  background: #2a1a1a;
+  color: #ff6b6b;
+  border-bottom: 1px solid #3a2a2a;
+  font-size: 14px;
+}
+
+.camera-client-preview {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #000;
+}
+
+.camera-client-preview video {
+  width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.camera-client-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px;
+  background: #111;
+  border-top: 1px solid #222;
+}
+
+.camera-btn {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  background: #2563eb;
+  color: #fff;
+  transition: background 0.2s;
+}
+
+.camera-btn:hover {
+  background: #1d4ed8;
+}
+
+.camera-hint {
+  font-size: 13px;
+  color: #888;
+}
+
+.camera-client-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  background: #0a0a0a;
+  color: #e0e0e0;
+  text-align: center;
+  padding: 40px;
+}
+
+.camera-client-error h1 {
+  font-size: 24px;
+  color: #fff;
+  margin-bottom: 16px;
+}
