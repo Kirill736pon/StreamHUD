@@ -572,13 +572,24 @@ export type GsiHero = {
   alive?: boolean;
   health?: number;
   max_health?: number;
+  selected_unit?: boolean;
+};
+
+export type GsiSpectatorHeroTeams = {
+  team2?: Record<string, GsiHero>;
+  team3?: Record<string, GsiHero>;
+};
+
+export type GsiSpectatorPlayerTeams = {
+  team2?: Record<string, GsiPlayer>;
+  team3?: Record<string, GsiPlayer>;
 };
 
 export type GsiState = {
   provider?: GsiProvider;
   map?: GsiMap;
-  player?: GsiPlayer;
-  hero?: GsiHero;
+  player?: GsiPlayer | GsiSpectatorPlayerTeams;
+  hero?: GsiHero | GsiSpectatorHeroTeams;
   allplayers?: Record<string, GsiPlayer>;
 };
 

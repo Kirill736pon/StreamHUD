@@ -91,6 +91,17 @@ class GsiService:
         self._log_outgoing_summary()
 
     def _get_observed_player(self) -> dict[str, Any]:
+        # --- Spectator mode: team-based structure with selected_unit ---
+        # In spectator mode Dota 2 restructures hero/player into nested teams:
+        #   hero: { team2: { player0: { name, selected_unit }, ... }, team3: { ... } }
+        #   player: { team2: { player0: { name, steamid }, ... }, team3: { ... } }
+        # The slot where selected_unit=True indicates which player the
+        # spectator has clicked on / is currently observing.
+        selected = self._find_selected_spectator_player()
+        if selected is not None:
+            return selected
+
+        # --- Player mode or fallback: flat structure ---
         player = self._state.get("player", {})
         allplayers = self._state.get("allplayers", {})
 
@@ -139,6 +150,66 @@ class GsiService:
                 return candidate
 
         return player
+
+    def _find_selected_spectator_player(self) -> dict[str, Any] | None:
+        """Find the player the spectator has selected via selected_unit flag.
+
+        In spectator/observer mode the hero node contains nested team dicts
+        (team2=Dire, team3=Radiant) with per-slot hero info including
+        ``selected_unit: true`` on the slot the camera is focused on.
+        The player node mirrors the same team/slot structure with names,
+        steam IDs, and stats.
+
+        Returns a merged dict with all relevant fields from both hero and
+        player nodes for the selected slot, or None if not in spectator mode.
+        """
+        hero_data = self._state.get("hero", {})
+        player_data = self._state.get("player", {})
+
+        # Spectator mode is signalled by team2/team3 keys inside hero.
+        teams = ["team2", "team3"]
+        has_team_structure = any(t in hero_data for t in teams)
+        if not has_team_structure:
+            return None
+
+        for team in teams:
+            team_heroes = hero_data.get(team)
+            if not isinstance(team_heroes, dict):
+                continue
+
+            for slot_key, slot_hero in team_heroes.items():
+                if not isinstance(slot_hero, dict):
+                    continue
+
+                if slot_hero.get("selected_unit") is True:
+                    # Grab parallel player info at the same team/slot coordinates.
+                    slot_player = (
+                        player_data.get(team, {}).get(slot_key, {})
+                        if isinstance(player_data.get(team), dict)
+                        else {}
+                    )
+
+                    hero_name_raw = slot_hero.get("name")
+                    team_label = self._normalize_team(team)
+
+                    return {
+                        "name": slot_player.get("name"),
+                        "steamid": slot_player.get("steamid"),
+                        "accountid": slot_player.get("accountid"),
+                        "team": team_label,
+                        "team_name": team_label,
+                        "player_slot": self._parse_player_slot_key(slot_key),
+                        "slot": self._parse_player_slot_key(slot_key),
+                        "hero_id": slot_hero.get("id"),
+                        "hero_name": hero_name_raw,
+                        "kills": slot_player.get("kills"),
+                        "deaths": slot_player.get("deaths"),
+                        "assists": slot_player.get("assists"),
+                        "net_worth": _coalesce(slot_player.get("net_worth"), slot_player.get("gold")),
+                        "last_hits": slot_player.get("last_hits"),
+                    }
+
+        return None
 
     def is_connected(self) -> bool:
         return (time.time() - self._last_update_ts) < GSI_TIMEOUT_SECONDS
