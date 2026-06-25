@@ -26,6 +26,9 @@ type HudOverlaySettings = {
   homeCameraUrl: string;
   awayCameraUrl: string;
   playerCameraUrls: Record<string, string>;
+  casterCameraUrl: string;
+  waitingStageLabel: string;
+  waitingTimerSeconds: number | null;
   theme: HudTheme;
   selectedPlayerId: string;
   selectedStatsMode: HudStatsMode;
@@ -59,6 +62,9 @@ const DEFAULT_SETTINGS: HudOverlaySettings = {
   homeCameraUrl: "",
   awayCameraUrl: "",
   playerCameraUrls: {},
+  casterCameraUrl: "",
+  waitingStageLabel: "",
+  waitingTimerSeconds: null,
   theme: "red",
   selectedPlayerId: "radiant-1",
   selectedStatsMode: "full",
@@ -90,6 +96,10 @@ function overlayConfigToSettings(
     homeCameraUrl: config.home_camera_url ?? fallback.homeCameraUrl,
     awayCameraUrl: config.away_camera_url ?? fallback.awayCameraUrl,
     playerCameraUrls: config.player_camera_urls ?? fallback.playerCameraUrls,
+    casterCameraUrl: config.caster_camera_url ?? fallback.casterCameraUrl,
+    waitingStageLabel: config.waiting_stage_label ?? fallback.waitingStageLabel,
+    waitingTimerSeconds:
+      config.waiting_timer_seconds ?? fallback.waitingTimerSeconds,
     theme: config.theme ?? fallback.theme,
     selectedPlayerId: config.selected_player_id ?? fallback.selectedPlayerId,
     selectedStatsMode: config.selected_stats_mode ?? fallback.selectedStatsMode,
@@ -639,16 +649,22 @@ function PreloadedCameraPool({
   urls,
   activeUrl,
   disabled,
+  placeholderTitle = "Player cam",
+  emptyLabel = "КАМЕРА ВЫКЛЮЧЕНА",
+  hiddenLabel = "КАМЕРА СКРЫТА",
 }: {
   urls: string[];
   activeUrl?: string;
   disabled?: boolean;
+  placeholderTitle?: string;
+  emptyLabel?: string;
+  hiddenLabel?: string;
 }) {
   if (disabled) {
     return (
       <div className="hud-camera-placeholder">
-        <span>Player cam</span>
-        <strong>КАМЕРА СКРЫТА</strong>
+        <span>{placeholderTitle}</span>
+        <strong>{hiddenLabel}</strong>
       </div>
     );
   }
@@ -656,8 +672,8 @@ function PreloadedCameraPool({
   if (urls.length === 0) {
     return (
       <div className="hud-camera-placeholder">
-        <span>Player cam</span>
-        <strong>КАМЕРА ВЫКЛЮЧЕНА</strong>
+        <span>{placeholderTitle}</span>
+        <strong>{emptyLabel}</strong>
       </div>
     );
   }
@@ -1074,62 +1090,76 @@ function OverlayPreview() {
     </section>
   );
 
-  const renderCasterMode = () => (
-    <section className="caster-screen">
-      <header className="studio-header">
-        <div>
-          <span>{getStageLabel(match)}</span>
-          <strong>{match.home_team}</strong>
-        </div>
-        <div className="studio-score">
-          {match.home_score}-{match.away_score}
-        </div>
-        <div>
-          <span>{getStatusLabel(match.status)}</span>
-          <strong>{match.away_team}</strong>
-        </div>
-      </header>
+  const renderCasterMode = () => {
+    const casterCameraUrl = settings.casterCameraUrl.trim();
 
-      <div className="caster-frame">
-        <div className="caster-camera-placeholder">
-          <span>CASTER DESK</span>
-          <strong>Camera Feed</strong>
+    return (
+      <section className="caster-screen">
+        <header className="studio-header">
+          <div>
+            <span>{getStageLabel(match)}</span>
+            <strong>{match.home_team}</strong>
+          </div>
+          <div className="studio-score">
+            {match.home_score}-{match.away_score}
+          </div>
+          <div>
+            <span>{getStatusLabel(match.status)}</span>
+            <strong>{match.away_team}</strong>
+          </div>
+        </header>
+
+        <div className="caster-frame">
+          <PreloadedCameraPool
+            urls={casterCameraUrl ? [casterCameraUrl] : []}
+            activeUrl={casterCameraUrl || undefined}
+            disabled={!settings.showWebcams}
+            placeholderTitle="Caster desk"
+            emptyLabel="Camera Feed"
+          />
         </div>
-      </div>
 
-      <footer className="studio-lower">
-        <span>Dota 2 Broadcast</span>
-        <strong>{getMatchFormat(match)}</strong>
-        <span>{formatMatchTime(match)}</span>
-      </footer>
-    </section>
-  );
+        <footer className="studio-lower">
+          <span>Dota 2 Broadcast</span>
+          <strong>{getMatchFormat(match)}</strong>
+          <span>{formatMatchTime(match)}</span>
+        </footer>
+      </section>
+    );
+  };
 
-  const renderPauseMode = () => (
-    <section className="waiting-screen">
-      <div className="waiting-badge">{getStageLabel(match)}</div>
-      <h1>Next Match</h1>
-      <p>
-        {match.status === "paused"
-          ? "Match is paused"
-          : "Next match starts soon"}
-      </p>
+  const renderPauseMode = () => {
+    const waitingStageLabel =
+      settings.waitingStageLabel.trim() || getStageLabel(match);
+    const waitingTimerSeconds =
+      settings.waitingTimerSeconds ?? match.timer_seconds;
 
-      <div className="waiting-timer">{formatTimer(match.timer_seconds)}</div>
+    return (
+      <section className="waiting-screen">
+        <div className="waiting-badge">{waitingStageLabel}</div>
+        <h1>Next Match</h1>
+        <p>
+          {match.status === "paused"
+            ? "Match is paused"
+            : "Next match starts soon"}
+        </p>
 
-      <div className="waiting-matchup">
-        <div>
-          <span>{getInitials(match.home_team)}</span>
-          <strong>{match.home_team}</strong>
+        <div className="waiting-timer">{formatTimer(waitingTimerSeconds)}</div>
+
+        <div className="waiting-matchup">
+          <div>
+            <span>{getInitials(match.home_team)}</span>
+            <strong>{match.home_team}</strong>
+          </div>
+          <b>VS</b>
+          <div>
+            <strong>{match.away_team}</strong>
+            <span>{getInitials(match.away_team)}</span>
+          </div>
         </div>
-        <b>VS</b>
-        <div>
-          <strong>{match.away_team}</strong>
-          <span>{getInitials(match.away_team)}</span>
-        </div>
-      </div>
-    </section>
-  );
+      </section>
+    );
+  };
 
   const renderOverlayMode = () => {
     if (settings.hudMode === "player") return renderPlayerMode();

@@ -11,6 +11,7 @@ import {
   autoAssignTournamentGroupsRequest,
   createPlayoffFromGroupsRequest,
   createMatchRequest,
+  deleteMatchRequest,
   generateDemoBracketRequest,
   getTournamentGroupStandingsRequest,
   getTournamentBracketRequest,
@@ -155,7 +156,15 @@ function upsertMatch(matches: BackendMatch[], updatedMatch: BackendMatch) {
   );
 }
 
-function MatchCard({ match }: { match: BackendMatch }) {
+function MatchCard({
+  match,
+  onDelete,
+  isDeleting,
+}: {
+  match: BackendMatch;
+  onDelete: (match: BackendMatch) => void;
+  isDeleting: boolean;
+}) {
   const showScore =
     match.status === "live" ||
     match.status === "paused" ||
@@ -199,6 +208,15 @@ function MatchCard({ match }: { match: BackendMatch }) {
           <Link to={`/overlay-preview/${match.id}`} className="match-action">
             Оверлей
           </Link>
+
+          <button
+            type="button"
+            className="match-action danger"
+            onClick={() => onDelete(match)}
+            disabled={isDeleting}
+          >
+            {isDeleting ? "Удаляем..." : "Удалить"}
+          </button>
         </div>
       </div>
     </article>
@@ -255,6 +273,7 @@ function MatchList() {
   const [isGeneratingDemo, setIsGeneratingDemo] = useState(false);
   const [isSavingGroups, setIsSavingGroups] = useState(false);
   const [isGeneratingPlayoff, setIsGeneratingPlayoff] = useState(false);
+  const [deletingMatchId, setDeletingMatchId] = useState("");
   const [playoffSize, setPlayoffSize] = useState<PlayoffSize>(4);
   const [qualifiersPerGroup, setQualifiersPerGroup] = useState(2);
 
@@ -638,6 +657,32 @@ function MatchList() {
     }
   };
 
+  const handleDeleteMatch = async (match: BackendMatch) => {
+    const confirmed = window.confirm(
+      `Удалить матч ${match.home_team} vs ${match.away_team}? Это действие уберёт матч из списка и из слота сетки.`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setDeletingMatchId(match.id);
+      await deleteMatchRequest(match.id);
+      setMatches((currentMatches) =>
+        currentMatches.filter((currentMatch) => currentMatch.id !== match.id)
+      );
+      await reloadPageData();
+      setPageError("");
+    } catch (error) {
+      setPageError(
+        error instanceof Error ? error.message : "Не удалось удалить матч"
+      );
+    } finally {
+      setDeletingMatchId("");
+    }
+  };
+
   const handleGenerateDemoBracket = async () => {
     if (!tournamentId) {
       return;
@@ -918,7 +963,12 @@ function MatchList() {
 
               <div className="match-cards">
                 {groupStageMatches.map((match) => (
-                  <MatchCard key={match.id} match={match} />
+                  <MatchCard
+                    key={match.id}
+                    match={match}
+                    onDelete={handleDeleteMatch}
+                    isDeleting={deletingMatchId === match.id}
+                  />
                 ))}
               </div>
             </div>
@@ -930,7 +980,12 @@ function MatchList() {
 
               <div className="match-cards">
                 {playoffMatches.map((match) => (
-                  <MatchCard key={match.id} match={match} />
+                  <MatchCard
+                    key={match.id}
+                    match={match}
+                    onDelete={handleDeleteMatch}
+                    isDeleting={deletingMatchId === match.id}
+                  />
                 ))}
               </div>
             </div>

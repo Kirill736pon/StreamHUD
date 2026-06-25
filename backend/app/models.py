@@ -314,6 +314,9 @@ class OverlayConfig(BaseModel):
     home_camera_url: str = ""
     away_camera_url: str = ""
     player_camera_urls: dict[str, str] = Field(default_factory=dict)
+    caster_camera_url: str = ""
+    waiting_stage_label: str = ""
+    waiting_timer_seconds: Optional[int] = None
     theme: str = "red"
     selected_player_id: str = "radiant-1"
     selected_stats_mode: str = "full"

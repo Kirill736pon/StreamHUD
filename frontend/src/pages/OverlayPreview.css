@@ -563,6 +563,35 @@
   clip-path: polygon(2% 0, 98% 0, 100% 5%, 100% 95%, 98% 100%, 2% 100%, 0 95%, 0 5%);
 }
 
+.caster-frame .hud-camera-pool,
+.caster-frame .hud-camera,
+.caster-frame .hud-camera-placeholder {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  clip-path: polygon(2% 0, 98% 0, 100% 5%, 100% 95%, 98% 100%, 2% 100%, 0 95%, 0 5%);
+}
+
+.caster-frame .hud-camera-placeholder {
+  border: 0;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.08), transparent 42%),
+    #101820;
+}
+
+.caster-frame .hud-camera-placeholder span {
+  color: rgba(255, 255, 255, 0.66);
+  font-size: clamp(14px, 1.2vw, 20px);
+  font-weight: 900;
+}
+
+.caster-frame .hud-camera-placeholder strong {
+  margin-top: 8px;
+  color: #ffffff;
+  font-size: clamp(40px, 5vw, 88px);
+  font-weight: 950;
+}
+
 .caster-camera-placeholder {
   width: 100%;
   height: 100%;
