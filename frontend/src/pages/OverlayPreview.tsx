@@ -26,6 +26,9 @@ type HudOverlaySettings = {
   homeCameraUrl: string;
   awayCameraUrl: string;
   playerCameraUrls: Record<string, string>;
+  casterCameraUrl: string;
+  waitingStageLabel: string;
+  waitingTimerSeconds: number | null;
   theme: HudTheme;
   selectedPlayerId: string;
   selectedStatsMode: HudStatsMode;
@@ -59,6 +62,9 @@ const DEFAULT_SETTINGS: HudOverlaySettings = {
   homeCameraUrl: "",
   awayCameraUrl: "",
   playerCameraUrls: {},
+  casterCameraUrl: "",
+  waitingStageLabel: "",
+  waitingTimerSeconds: null,
   theme: "red",
   selectedPlayerId: "radiant-1",
   selectedStatsMode: "full",
@@ -90,6 +96,10 @@ function overlayConfigToSettings(
     homeCameraUrl: config.home_camera_url ?? fallback.homeCameraUrl,
     awayCameraUrl: config.away_camera_url ?? fallback.awayCameraUrl,
     playerCameraUrls: config.player_camera_urls ?? fallback.playerCameraUrls,
+    casterCameraUrl: config.caster_camera_url ?? fallback.casterCameraUrl,
+    waitingStageLabel: config.waiting_stage_label ?? fallback.waitingStageLabel,
+    waitingTimerSeconds:
+      config.waiting_timer_seconds ?? fallback.waitingTimerSeconds,
     theme: config.theme ?? fallback.theme,
     selectedPlayerId: config.selected_player_id ?? fallback.selectedPlayerId,
     selectedStatsMode: config.selected_stats_mode ?? fallback.selectedStatsMode,
@@ -635,55 +645,76 @@ function createHudPlayers(
   return { radiantPlayers, direPlayers };
 }
 
-function CameraFrame({
-  cameraUrl,
-  label,
+function PreloadedCameraPool({
+  urls,
+  activeUrl,
   disabled,
+  placeholderTitle = "Player cam",
+  emptyLabel = "КАМЕРА ВЫКЛЮЧЕНА",
+  hiddenLabel = "КАМЕРА СКРЫТА",
 }: {
-  cameraUrl?: string;
-  label: string;
+  urls: string[];
+  activeUrl?: string;
   disabled?: boolean;
+  placeholderTitle?: string;
+  emptyLabel?: string;
+  hiddenLabel?: string;
 }) {
   if (disabled) {
     return (
       <div className="hud-camera-placeholder">
-        <span>{label}</span>
-        <strong>КАМЕРА СКРЫТА</strong>
+        <span>{placeholderTitle}</span>
+        <strong>{hiddenLabel}</strong>
       </div>
     );
   }
 
-  if (!cameraUrl) {
+  if (urls.length === 0) {
     return (
       <div className="hud-camera-placeholder">
-        <span>{label}</span>
-        <strong>КАМЕРА ВЫКЛЮЧЕНА</strong>
+        <span>{placeholderTitle}</span>
+        <strong>{emptyLabel}</strong>
       </div>
     );
   }
 
-  const isVideoFile = /\.(mp4|webm|ogg)(\?.*)?$/i.test(cameraUrl);
-
-  if (isVideoFile) {
-    return (
-      <video
-        className="hud-camera"
-        src={cameraUrl}
-        autoPlay
-        muted
-        loop
-        playsInline
-      />
-    );
-  }
+  // Include activeUrl even if it's not in the preloaded list (fallback for new URLs)
+  const allUrls = activeUrl && !urls.includes(activeUrl)
+    ? [...urls, activeUrl]
+    : urls;
 
   return (
-    <iframe
-      className="hud-camera"
-      src={cameraUrl}
-      title={`Камера ${label}`}
-      allow="camera; microphone; autoplay; fullscreen"
-    />
+    <div className="hud-camera-pool">
+      {allUrls.map((url) => {
+        const isActive = url === activeUrl;
+        const isVideoFile = /\.(mp4|webm|ogg)(\?.*)?$/i.test(url);
+
+        return (
+          <div
+            key={url}
+            className={`hud-camera-pool-layer ${isActive ? "hud-camera-pool-layer--active" : "hud-camera-pool-layer--hidden"}`}
+          >
+            {isVideoFile ? (
+              <video
+                className="hud-camera"
+                src={url}
+                autoPlay
+                muted
+                loop
+                playsInline
+              />
+            ) : (
+              <iframe
+                className="hud-camera"
+                src={url}
+                title={`Камера ${url}`}
+                allow="camera; microphone; autoplay; fullscreen"
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -961,15 +992,29 @@ function OverlayPreview() {
         settings.playerCameraUrls[settings.selectedPlayerId]) ||
     undefined;
 
+  const allCameraUrls = useMemo(() => {
+    const urls = new Set<string>();
+    for (const p of allPlayers) {
+      if (p.cameraUrl) urls.add(p.cameraUrl);
+    }
+    if (gsiPlayer?.cameraUrl) urls.add(gsiPlayer.cameraUrl);
+    if (settings.homeCameraUrl) urls.add(settings.homeCameraUrl);
+    if (settings.awayCameraUrl) urls.add(settings.awayCameraUrl);
+    for (const url of Object.values(settings.playerCameraUrls)) {
+      if (url) urls.add(url);
+    }
+    return [...urls];
+  }, [allPlayers, gsiPlayer, settings]);
+
   const renderFullHud = () => (
     <section className="ingame-player-panel">
       <div className="ingame-player-name">
         <span>{activeNickname}</span>
         <i className={`gsi-status-dot ${gsiConnected ? "gsi-connected" : "gsi-disconnected"}`} />
       </div>
-      <CameraFrame
-        cameraUrl={activeCameraUrl}
-        label={activeNickname}
+      <PreloadedCameraPool
+        urls={allCameraUrls}
+        activeUrl={activeCameraUrl}
         disabled={!settings.showWebcams}
       />
     </section>
@@ -1045,62 +1090,76 @@ function OverlayPreview() {
     </section>
   );
 
-  const renderCasterMode = () => (
-    <section className="caster-screen">
-      <header className="studio-header">
-        <div>
-          <span>{getStageLabel(match)}</span>
-          <strong>{match.home_team}</strong>
-        </div>
-        <div className="studio-score">
-          {match.home_score}-{match.away_score}
-        </div>
-        <div>
-          <span>{getStatusLabel(match.status)}</span>
-          <strong>{match.away_team}</strong>
-        </div>
-      </header>
+  const renderCasterMode = () => {
+    const casterCameraUrl = settings.casterCameraUrl.trim();
 
-      <div className="caster-frame">
-        <div className="caster-camera-placeholder">
-          <span>CASTER DESK</span>
-          <strong>Camera Feed</strong>
+    return (
+      <section className="caster-screen">
+        <header className="studio-header">
+          <div>
+            <span>{getStageLabel(match)}</span>
+            <strong>{match.home_team}</strong>
+          </div>
+          <div className="studio-score">
+            {match.home_score}-{match.away_score}
+          </div>
+          <div>
+            <span>{getStatusLabel(match.status)}</span>
+            <strong>{match.away_team}</strong>
+          </div>
+        </header>
+
+        <div className="caster-frame">
+          <PreloadedCameraPool
+            urls={casterCameraUrl ? [casterCameraUrl] : []}
+            activeUrl={casterCameraUrl || undefined}
+            disabled={!settings.showWebcams}
+            placeholderTitle="Caster desk"
+            emptyLabel="Camera Feed"
+          />
         </div>
-      </div>
 
-      <footer className="studio-lower">
-        <span>Dota 2 Broadcast</span>
-        <strong>{getMatchFormat(match)}</strong>
-        <span>{formatMatchTime(match)}</span>
-      </footer>
-    </section>
-  );
+        <footer className="studio-lower">
+          <span>Dota 2 Broadcast</span>
+          <strong>{getMatchFormat(match)}</strong>
+          <span>{formatMatchTime(match)}</span>
+        </footer>
+      </section>
+    );
+  };
 
-  const renderPauseMode = () => (
-    <section className="waiting-screen">
-      <div className="waiting-badge">{getStageLabel(match)}</div>
-      <h1>Next Match</h1>
-      <p>
-        {match.status === "paused"
-          ? "Match is paused"
-          : "Next match starts soon"}
-      </p>
+  const renderPauseMode = () => {
+    const waitingStageLabel =
+      settings.waitingStageLabel.trim() || getStageLabel(match);
+    const waitingTimerSeconds =
+      settings.waitingTimerSeconds ?? match.timer_seconds;
 
-      <div className="waiting-timer">{formatTimer(match.timer_seconds)}</div>
+    return (
+      <section className="waiting-screen">
+        <div className="waiting-badge">{waitingStageLabel}</div>
+        <h1>Next Match</h1>
+        <p>
+          {match.status === "paused"
+            ? "Match is paused"
+            : "Next match starts soon"}
+        </p>
 
-      <div className="waiting-matchup">
-        <div>
-          <span>{getInitials(match.home_team)}</span>
-          <strong>{match.home_team}</strong>
+        <div className="waiting-timer">{formatTimer(waitingTimerSeconds)}</div>
+
+        <div className="waiting-matchup">
+          <div>
+            <span>{getInitials(match.home_team)}</span>
+            <strong>{match.home_team}</strong>
+          </div>
+          <b>VS</b>
+          <div>
+            <strong>{match.away_team}</strong>
+            <span>{getInitials(match.away_team)}</span>
+          </div>
         </div>
-        <b>VS</b>
-        <div>
-          <strong>{match.away_team}</strong>
-          <span>{getInitials(match.away_team)}</span>
-        </div>
-      </div>
-    </section>
-  );
+      </section>
+    );
+  };
 
   const renderOverlayMode = () => {
     if (settings.hudMode === "player") return renderPlayerMode();

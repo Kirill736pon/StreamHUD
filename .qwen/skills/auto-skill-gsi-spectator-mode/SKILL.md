@@ -59,18 +59,23 @@ This logic must exist in **both** backend and frontend because:
 
 ### Frontend: `frontend/src/api/client.ts`
 
-New types to support the nested structure:
-- `GsiHeroSlot` — a single hero slot with `selected_unit?: boolean`
-- `GsiHero = GsiHeroSlot | { team2?: Record<string, GsiHeroSlot>; team3?: Record<string, GsiHeroSlot> }` — union type
-- `GsiPlayerNested = GsiPlayer | { team2?: ...; team3?: ... }` — union type for player node
-- `GsiState.player` and `GsiState.hero` now use these nested types
+The TypeScript type strategy is **NOT** a union on `GsiHero`/`GsiPlayer` — union types break property access (`hero.name`, `player.team`) throughout existing code because TypeScript can't narrow without explicit guards. Instead:
+
+- `GsiHero` stays as the **flat type** with all fields including `selected_unit?: boolean`
+- Separate **helper types** for spectator nested structure:
+  - `GsiSpectatorHeroTeams = { team2?: Record<string, GsiHero>; team3?: Record<string, GsiHero> }`
+  - `GsiSpectatorPlayerTeams = { team2?: Record<string, GsiPlayer>; team3?: Record<string, GsiPlayer> }`
+- `GsiState.player` and `GsiState.hero` use **union with helper types**: `GsiHero | GsiSpectatorHeroTeams` and `GsiPlayer | GsiSpectatorPlayerTeams`
+- Code that reads `state.hero.name` / `state.player.team` must use **type assertions**: `(state.hero as GsiHero | undefined)?.name` or guard with `isSpectatorHeroStructure()` first then cast
 
 ### Frontend: `OverlayPreview.tsx` and `MatchControl.tsx`
 
 Utility functions (duplicated in both files, matching existing project pattern):
 - `isSpectatorHeroStructure(hero)` — checks if hero has `team2`/`team3` keys
 - `findSelectedSpectatorPlayer(state)` — searches team/slot structure for `selected_unit: true`, returns merged `GsiPlayer` object
-- `getObservedGsiPlayer(state)` — updated to try `findSelectedSpectatorPlayer` first, then fall back to `allplayers` matching; in spectator mode, skips top-level hero/slot matching since those point to the viewer, not the selected player
+- `getObservedGsiPlayer(state)` — updated to try `findSelectedSpectatorPlayer` first, then fall back to `allplayers` matching; in spectator mode, casts `state.hero` to `GsiHero | undefined` (skipping team structure) for hero/slot matching since those point to the viewer, not the selected player
+
+- **`normalizeGsiTeam()`** is required by `findSelectedSpectatorPlayer()` — it must be present in both `OverlayPreview.tsx` and `MatchControl.tsx`. It was previously only in OverlayPreview; adding it to MatchControl is necessary.
 
 ## CFG File
 
@@ -78,6 +83,20 @@ Add `"buildings" "1"` to the GSI cfg file — Valve may truncate spectator data 
 
 ```cfg
 "buildings"     "1"
+```
+
+## Build & Deployment Notes
+
+### Docker Frontend Build — rolldown binding fix
+
+The frontend Dockerfile originally used `npm ci`, which strictly follows `package-lock.json` generated on Windows. In the Docker container (Linux), the Windows-specific rolldown native binding (`@rolldown/binding-win32-x64-msvc`) causes a build crash. Fix: replace `npm ci --no-audit --prefer-offline` with `npm install --no-audit` — npm resolves the correct platform-specific optional dependencies for the container's OS.
+
+### TypeScript Build — WIP LiveKit files
+
+`LiveKitVideo.tsx` and `CameraClient.tsx` are WIP files that reference `livekit-client` / `@livekit/components-react` packages not yet in `package.json`. They cause `tsc -b` to fail in Docker. Fix: exclude them from `tsconfig.app.json`:
+
+```json
+"exclude": ["src/components/LiveKitVideo.tsx", "src/pages/CameraClient.tsx"]
 ```
 
 ## Important Edge Cases

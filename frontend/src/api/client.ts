@@ -228,6 +228,9 @@ export type OverlayConfig = {
   home_camera_url: string;
   away_camera_url: string;
   player_camera_urls: Record<string, string>;
+  caster_camera_url: string;
+  waiting_stage_label: string;
+  waiting_timer_seconds: number | null;
   theme: HudTheme;
   selected_player_id: string;
   selected_stats_mode: HudStatsMode;
@@ -348,6 +351,12 @@ export function createMatchRequest(payload: MatchCreatePayload) {
   return request<BackendMatch>("/api/matches", {
     method: "POST",
     body: JSON.stringify(payload),
+  });
+}
+
+export function deleteMatchRequest(matchId: string) {
+  return request<void>(`/api/matches/${matchId}`, {
+    method: "DELETE",
   });
 }
 

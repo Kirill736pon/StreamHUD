@@ -54,7 +54,11 @@ Stage 2 — nginx: copy built `/app/dist` to `/usr/share/nginx/html`, copy `ngin
 FROM node:22-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm config set fetch-retries 5 \
+    && npm config set fetch-retry-factor 2 \
+    && npm config set fetch-retry-mintimeout 20000 \
+    && npm config set fetch-retry-maxtimeout 120000 \
+    && npm install --no-audit
 COPY . .
 ARG VITE_API_URL=""
 ENV VITE_API_URL=$VITE_API_URL
@@ -125,6 +129,22 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 6. **VM DNS fix** — On VMs, Docker containers may fail to resolve DNS (`Temporary failure in name resolution`) even when the host has internet. Fix by adding Google DNS to `/etc/docker/daemon.json`: `{ "dns": ["8.8.8.8", "8.8.4.4"] }` then `systemctl restart docker`.
 
 7. **TS strict errors break Docker build** — TypeScript treats unused variables as errors (`TS6133`) during `tsc -b && vite build`. If a Docker build fails on a TS error, fix the source code (e.g., actually use the variable or prefix it with `_`) — don't weaken TS config. The `isSubmitting` pattern: use it to disable the submit button (`disabled={isSubmitting}`) rather than just setting it without reading.
+
+8. **`npm ci` fails with rolldown/Vite native binding in Docker** — The `package-lock.json` generated on Windows contains Windows-specific native bindings (e.g., `@rolldown/binding-win32-x64-msvc`). `npm ci` installs strictly from the lock file, so the Linux container inside Docker gets the wrong binding and `npm run build` crashes with "Cannot find native binding". Fix: **use `npm install` instead of `npm ci`** in the Dockerfile. `npm install` re-resolves platform-specific optional dependencies for the container's OS (Linux). Add retry config for reliability:
+   ```dockerfile
+   RUN npm config set fetch-retries 5 \
+       && npm config set fetch-retry-factor 2 \
+       && npm config set fetch-retry-mintimeout 20000 \
+       && npm config set fetch-retry-maxtimeout 120000 \
+       && npm install --no-audit
+   ```
+   This is a known npm bug: https://github.com/npm/cli/issues/4828
+
+9. **Exclude WIP/incomplete files from tsconfig** — If files exist in `src/` that import packages not in `dependencies` (e.g., WIP LiveKit integration files importing `@livekit/components-react` before the package is installed), they will break `tsc -b` in Docker even though they're not used in the app. Exclude them from `tsconfig.app.json`:
+   ```json
+   { "include": ["src"], "exclude": ["src/components/LiveKitVideo.tsx", "src/pages/CameraClient.tsx"] }
+   ```
+   Vite only bundles files actually imported by the app entry point, so excluded TS files won't affect the production bundle.
 
 ## When to apply
 

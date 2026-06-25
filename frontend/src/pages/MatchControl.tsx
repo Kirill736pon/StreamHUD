@@ -62,6 +62,9 @@ type HudOverlaySettings = {
   homeCameraUrl: string;
   awayCameraUrl: string;
   playerCameraUrls: Record<string, string>;
+  casterCameraUrl: string;
+  waitingStageLabel: string;
+  waitingTimerSeconds: number | null;
   theme: HudTheme;
   selectedPlayerId: string;
   selectedStatsMode: HudStatsMode;
@@ -75,6 +78,9 @@ const DEFAULT_HUD_SETTINGS: HudOverlaySettings = {
   homeCameraUrl: "",
   awayCameraUrl: "",
   playerCameraUrls: {},
+  casterCameraUrl: "",
+  waitingStageLabel: "",
+  waitingTimerSeconds: null,
   theme: "red",
   selectedPlayerId: "",
   selectedStatsMode: "full",
@@ -385,6 +391,9 @@ function overlayConfigToSettings(config: OverlayConfig): HudOverlaySettings {
     homeCameraUrl: config.home_camera_url,
     awayCameraUrl: config.away_camera_url,
     playerCameraUrls: config.player_camera_urls ?? {},
+    casterCameraUrl: config.caster_camera_url ?? "",
+    waitingStageLabel: config.waiting_stage_label ?? "",
+    waitingTimerSeconds: config.waiting_timer_seconds ?? null,
     theme: config.theme,
     selectedPlayerId: config.selected_player_id,
     selectedStatsMode: config.selected_stats_mode,
@@ -402,6 +411,9 @@ function settingsToOverlayConfig(settings: HudOverlaySettings): OverlayConfig {
     home_camera_url: settings.homeCameraUrl,
     away_camera_url: settings.awayCameraUrl,
     player_camera_urls: settings.playerCameraUrls,
+    caster_camera_url: settings.casterCameraUrl,
+    waiting_stage_label: settings.waitingStageLabel,
+    waiting_timer_seconds: settings.waitingTimerSeconds,
     theme: settings.theme,
     selected_player_id: settings.selectedPlayerId,
     selected_stats_mode: settings.selectedStatsMode,
@@ -554,6 +566,9 @@ function MatchControl() {
   const [homeCameraUrl, setHomeCameraUrl] = useState("");
   const [awayCameraUrl, setAwayCameraUrl] = useState("");
   const [playerCameraUrls, setPlayerCameraUrls] = useState<Record<string, string>>({});
+  const [casterCameraUrl, setCasterCameraUrl] = useState("");
+  const [waitingStageLabel, setWaitingStageLabel] = useState("");
+  const [waitingTimerInput, setWaitingTimerInput] = useState("");
   const [hudTheme, setHudTheme] = useState<HudTheme>("red");
   const [selectedPlayerId, setSelectedPlayerId] = useState("");
   const [selectedStatsMode, setSelectedStatsMode] = useState<HudStatsMode>("full");
@@ -660,6 +675,9 @@ function MatchControl() {
       setHomeCameraUrl(localSettings.homeCameraUrl);
       setAwayCameraUrl(localSettings.awayCameraUrl);
       setPlayerCameraUrls(localSettings.playerCameraUrls ?? {});
+      setCasterCameraUrl(localSettings.casterCameraUrl);
+      setWaitingStageLabel(localSettings.waitingStageLabel);
+      setWaitingTimerInput(formatDurationInput(localSettings.waitingTimerSeconds));
       setHudTheme(localSettings.theme);
       setSelectedPlayerId(localSettings.selectedPlayerId);
       setSelectedStatsMode(localSettings.selectedStatsMode);
@@ -677,6 +695,9 @@ function MatchControl() {
         setHomeCameraUrl(backendSettings.homeCameraUrl);
         setAwayCameraUrl(backendSettings.awayCameraUrl);
         setPlayerCameraUrls(backendSettings.playerCameraUrls ?? {});
+        setCasterCameraUrl(backendSettings.casterCameraUrl);
+        setWaitingStageLabel(backendSettings.waitingStageLabel);
+        setWaitingTimerInput(formatDurationInput(backendSettings.waitingTimerSeconds));
         setHudTheme(backendSettings.theme);
         setSelectedPlayerId(backendSettings.selectedPlayerId);
         setSelectedStatsMode(backendSettings.selectedStatsMode);
@@ -1162,6 +1183,17 @@ function MatchControl() {
   };
 
   const handleSave = async () => {
+    const parsedWaitingTimer = parseDurationField(
+      waitingTimerInput,
+      "Таймер waiting screen"
+    );
+
+    if (parsedWaitingTimer.error) {
+      setHudSaveState("failed");
+      setSavedMessage(parsedWaitingTimer.error);
+      return;
+    }
+
     const safeSelectedPlayerId = selectedPlayerExists
       ? selectedPlayerId
       : players[0]?.id || selectedPlayerId;
@@ -1170,6 +1202,9 @@ function MatchControl() {
       homeCameraUrl,
       awayCameraUrl,
       playerCameraUrls,
+      casterCameraUrl,
+      waitingStageLabel,
+      waitingTimerSeconds: parsedWaitingTimer.seconds,
       theme: hudTheme,
       selectedPlayerId: safeSelectedPlayerId,
       selectedStatsMode,
@@ -1209,6 +1244,9 @@ function MatchControl() {
     setHomeCameraUrl(nextSettings.homeCameraUrl);
     setAwayCameraUrl(nextSettings.awayCameraUrl);
     setPlayerCameraUrls(nextSettings.playerCameraUrls);
+    setCasterCameraUrl(nextSettings.casterCameraUrl);
+    setWaitingStageLabel(nextSettings.waitingStageLabel);
+    setWaitingTimerInput(formatDurationInput(nextSettings.waitingTimerSeconds));
     setHudTheme(nextSettings.theme);
     setSelectedPlayerId(nextSettings.selectedPlayerId);
     setSelectedStatsMode(nextSettings.selectedStatsMode);
@@ -2089,6 +2127,55 @@ function MatchControl() {
                 <option value="blue">Синяя / кибер-стиль</option>
                 <option value="gold">Золотая / стиль события</option>
               </select>
+            </label>
+          </div>
+        </div>
+
+        <div className="hud-section hud-compact-card">
+          <div className="hud-subsection-header">
+            <div>
+              <h4>Caster / Waiting screens</h4>
+              <p>
+                Настройки для большого camera feed и заставки перед матчем в OBS.
+              </p>
+            </div>
+          </div>
+
+          <div className="hud-broadcast-grid">
+            <label>
+              <span>Caster camera URL</span>
+              <input
+                value={casterCameraUrl}
+                onChange={(event) => {
+                  setCasterCameraUrl(event.target.value);
+                  markHudUnsaved();
+                }}
+                placeholder="DuoNinja / OBS NDI browser URL"
+              />
+            </label>
+
+            <label>
+              <span>Waiting stage</span>
+              <input
+                value={waitingStageLabel}
+                onChange={(event) => {
+                  setWaitingStageLabel(event.target.value);
+                  markHudUnsaved();
+                }}
+                placeholder="Final, Semi final, Group A"
+              />
+            </label>
+
+            <label>
+              <span>Waiting timer</span>
+              <input
+                value={waitingTimerInput}
+                onChange={(event) => {
+                  setWaitingTimerInput(event.target.value);
+                  markHudUnsaved();
+                }}
+                placeholder="10:00 или пусто = матчевый таймер"
+              />
             </label>
           </div>
         </div>

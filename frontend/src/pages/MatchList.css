@@ -350,6 +350,22 @@
   background: rgba(255, 120, 40, 0.14);
 }
 
+.match-action.danger {
+  border-color: rgba(255, 84, 84, 0.42);
+  background: rgba(255, 84, 84, 0.08);
+  color: #ff8a8a;
+}
+
+.match-action.danger:hover:not(:disabled) {
+  background: rgba(255, 84, 84, 0.15);
+  color: #ffb0b0;
+}
+
+.match-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 
 
 .match-bottom-item {
@@ -591,7 +607,7 @@
 .group-standing-head,
 .group-standing-row {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) 34px 34px 34px 48px;
+  grid-template-columns: 34px minmax(0, 1fr) repeat(3, minmax(34px, 44px)) minmax(48px, 58px);
   align-items: center;
   gap: 8px;
 }
@@ -626,6 +642,18 @@
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.group-standing-head > span,
+.group-standing-row > span {
+  width: 100%;
+  justify-self: center;
+  text-align: center;
+}
+
+.group-standing-head strong,
+.group-standing-row strong {
+  justify-self: stretch;
 }
 
 .group-standing-row:first-of-type {

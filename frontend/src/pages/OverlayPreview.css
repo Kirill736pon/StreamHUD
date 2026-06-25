@@ -308,6 +308,30 @@
   box-shadow: 0 0 18px rgba(0, 245, 200, 0.2);
 }
 
+.hud-camera-pool {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+}
+
+.hud-camera-pool-layer {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.15s ease;
+}
+
+.hud-camera-pool-layer--hidden {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hud-camera-pool-layer--active {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .ingame-team-emblem {
   position: absolute;
   bottom: 46px;
@@ -537,6 +561,35 @@
     linear-gradient(90deg, rgba(0, 245, 200, 0.82), rgba(150, 85, 255, 0.82)),
     rgba(255, 255, 255, 0.1);
   clip-path: polygon(2% 0, 98% 0, 100% 5%, 100% 95%, 98% 100%, 2% 100%, 0 95%, 0 5%);
+}
+
+.caster-frame .hud-camera-pool,
+.caster-frame .hud-camera,
+.caster-frame .hud-camera-placeholder {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  clip-path: polygon(2% 0, 98% 0, 100% 5%, 100% 95%, 98% 100%, 2% 100%, 0 95%, 0 5%);
+}
+
+.caster-frame .hud-camera-placeholder {
+  border: 0;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.08), transparent 42%),
+    #101820;
+}
+
+.caster-frame .hud-camera-placeholder span {
+  color: rgba(255, 255, 255, 0.66);
+  font-size: clamp(14px, 1.2vw, 20px);
+  font-weight: 900;
+}
+
+.caster-frame .hud-camera-placeholder strong {
+  margin-top: 8px;
+  color: #ffffff;
+  font-size: clamp(40px, 5vw, 88px);
+  font-weight: 950;
 }
 
 .caster-camera-placeholder {
