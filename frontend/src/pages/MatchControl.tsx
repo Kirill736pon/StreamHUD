@@ -2,6 +2,7 @@ import { Link, useParams } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type BackendMatch,
+  applyDotaResultRequest,
   createPlayerStatsRequest,
   deletePlayerStatsRequest,
   getGameStateRequest,
@@ -13,7 +14,6 @@ import {
   type MatchStatus,
   updateOverlayConfigRequest,
   updateMatchRequest,
-  updateScoreRequest,
   updateTimerRequest,
   type BackendPlayerStats,
   type HudMode,
@@ -46,6 +46,12 @@ type PlayerStatsDraft = {
   net_worth: number;
   last_hits: number;
   isNew?: boolean;
+};
+
+type DotaResultDraft = {
+  duration: string;
+  homeKills: string;
+  awayKills: string;
 };
 
 type HudOverlaySettings = {
@@ -121,6 +127,73 @@ function formatTimer(totalSeconds: number) {
     2,
     "0"
   )}`;
+}
+
+function formatDurationInput(totalSeconds?: number | null) {
+  if (totalSeconds === null || totalSeconds === undefined) {
+    return "";
+  }
+
+  const safeSeconds = Math.max(0, totalSeconds);
+  const minutes = Math.floor(safeSeconds / 60);
+  const seconds = safeSeconds % 60;
+
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+function parseDurationField(value: string, label: string) {
+  const trimmed = value.trim();
+
+  if (!trimmed) {
+    return { seconds: null, error: "" };
+  }
+
+  if (!trimmed.includes(":")) {
+    const seconds = Number(trimmed);
+
+    if (!Number.isInteger(seconds) || seconds < 0) {
+      return { seconds: null, error: `${label}: укажите секунды или mm:ss.` };
+    }
+
+    return { seconds, error: "" };
+  }
+
+  const parts = trimmed.split(":");
+
+  if (parts.length !== 2) {
+    return { seconds: null, error: `${label}: используйте формат mm:ss.` };
+  }
+
+  const minutes = Number(parts[0]);
+  const seconds = Number(parts[1]);
+
+  if (
+    !Number.isInteger(minutes) ||
+    !Number.isInteger(seconds) ||
+    minutes < 0 ||
+    seconds < 0 ||
+    seconds > 59
+  ) {
+    return { seconds: null, error: `${label}: используйте формат mm:ss.` };
+  }
+
+  return { seconds: minutes * 60 + seconds, error: "" };
+}
+
+function parseIntegerField(value: string, label: string) {
+  const trimmed = value.trim();
+
+  if (!trimmed) {
+    return { value: 0, error: "" };
+  }
+
+  const parsedValue = Number(trimmed);
+
+  if (!Number.isInteger(parsedValue) || parsedValue < 0) {
+    return { value: 0, error: `${label}: укажите целое число 0 или больше.` };
+  }
+
+  return { value: parsedValue, error: "" };
 }
 
 function normalizeGsiHeroName(heroName?: string) {
@@ -383,6 +456,15 @@ function MatchControl() {
   const [roundName, setRoundName] = useState("Матч");
   const [backendMessage, setBackendMessage] = useState("");
   const [isSavingMatchState, setIsSavingMatchState] = useState(false);
+  const [dotaResultForm, setDotaResultForm] = useState<DotaResultDraft>({
+    duration: "",
+    homeKills: "0",
+    awayKills: "0",
+  });
+  const [dotaResultState, setDotaResultState] = useState<
+    "idle" | "saving" | "saved" | "failed"
+  >("idle");
+  const [dotaResultError, setDotaResultError] = useState("");
 
   const [gsiConnected, setGsiConnected] = useState(false);
   const [gsiNickname, setGsiNickname] = useState<string | null>(null);
@@ -484,6 +566,11 @@ function MatchControl() {
     timerSecondsRef.current = backendMatch.timer_seconds;
     setTournamentId(backendMatch.tournament_id || null);
     setRoundName(getRoundLabel(backendMatch.round_name || "Матч"));
+    setDotaResultForm({
+      duration: formatDurationInput(backendMatch.duration),
+      homeKills: String(backendMatch.home_kills ?? 0),
+      awayKills: String(backendMatch.away_kills ?? 0),
+    });
   }, []);
 
   useEffect(() => {
@@ -772,15 +859,31 @@ function MatchControl() {
     matchStatus
   )} · Победитель: ${winnerPrediction || "—"}`;
 
-  const updateBackendScore = async (nextScoreA: number, nextScoreB: number) => {
-    setScoreA(nextScoreA);
-    setScoreB(nextScoreB);
+  const updateDotaResultField = <K extends keyof DotaResultDraft>(
+    field: K,
+    value: DotaResultDraft[K]
+  ) => {
+    setDotaResultState("idle");
+    setDotaResultError("");
+    setDotaResultForm((current) => ({
+      ...current,
+      [field]: value,
+    }));
+  };
 
-    try {
-      await updateScoreRequest(apiMatchId, nextScoreA, nextScoreB);
-      setBackendMessage("Счёт сохранён на сервере");
-    } catch {
-      setBackendMessage("Счёт изменён на странице, но не сохранился на сервере");
+  const updateMapScore = (team: "home" | "away", value: string) => {
+    const parsedValue = Number(value);
+    const safeValue = Number.isFinite(parsedValue)
+      ? Math.max(0, Math.floor(parsedValue))
+      : 0;
+
+    setDotaResultState("idle");
+    setDotaResultError("");
+
+    if (team === "home") {
+      setScoreA(safeValue);
+    } else {
+      setScoreB(safeValue);
     }
   };
 
@@ -891,6 +994,66 @@ function MatchControl() {
     } catch {
       setBackendMessage(
         "Матч завершён на странице, но не сохранился на сервере"
+      );
+    } finally {
+      setIsSavingMatchState(false);
+    }
+  };
+
+  const handleApplyDotaResult = async () => {
+    const parsedDuration = parseDurationField(
+      dotaResultForm.duration,
+      "Длительность"
+    );
+    const parsedHomeKills = parseIntegerField(
+      dotaResultForm.homeKills,
+      `Убийства ${homeTeam}`
+    );
+    const parsedAwayKills = parseIntegerField(
+      dotaResultForm.awayKills,
+      `Убийства ${awayTeam}`
+    );
+    const validationError =
+      parsedDuration.error || parsedHomeKills.error || parsedAwayKills.error;
+
+    if (validationError) {
+      setDotaResultState("failed");
+      setDotaResultError(validationError);
+      return;
+    }
+
+    if (scoreA === scoreB) {
+      setDotaResultState("failed");
+      setDotaResultError(
+        "Чтобы применить результат, количество выигранных карт должно отличаться."
+      );
+      return;
+    }
+
+    const winnerName = scoreA > scoreB ? homeTeam : awayTeam;
+
+    setDotaResultState("saving");
+    setDotaResultError("");
+    setIsSavingMatchState(true);
+
+    try {
+      const updatedMatch = await applyDotaResultRequest(apiMatchId, {
+        home_score: scoreA,
+        away_score: scoreB,
+        home_kills: parsedHomeKills.value,
+        away_kills: parsedAwayKills.value,
+        duration: parsedDuration.seconds,
+      });
+
+      applyMatchState(updatedMatch);
+      setDotaResultState("saved");
+      setBackendMessage(`Dota result сохранён. Победитель: ${winnerName}`);
+    } catch (error) {
+      setDotaResultState("failed");
+      setDotaResultError(
+        error instanceof Error
+          ? `Не удалось сохранить Dota result: ${error.message}`
+          : "Не удалось сохранить Dota result."
       );
     } finally {
       setIsSavingMatchState(false);
@@ -1327,6 +1490,15 @@ function MatchControl() {
       : statsSaveState === "failed"
         ? "Ошибка сохранения"
         : "Сохранено";
+  const dotaResultStatusLabel =
+    dotaResultState === "saving"
+      ? "Сохранение..."
+      : dotaResultState === "failed"
+        ? "Ошибка"
+        : dotaResultState === "saved"
+          ? "Сохранено"
+          : "Готов";
+  const dotaWinnerLabel = winnerPrediction || "Не определён";
   const observedHeroName = normalizeGsiHeroName(
     gsiObservedPlayer?.hero_name || gsiState?.hero?.name
   );
@@ -1390,54 +1562,103 @@ function MatchControl() {
         </p>
       )}
 
-      <section className="score-board">
-        <div className="score-team score-team-a">
+      <section className="score-board dota-score-board">
+        <div className="score-team score-team-a dota-score-team">
           <h2>{homeTeam}</h2>
 
-          <div className="score-actions">
-            <button
-              type="button"
-              onClick={() => updateBackendScore(scoreA + 1, scoreB)}
-            >
-              +1
-            </button>
+          <div className="dota-team-metrics">
+            <label>
+              <span>Выиграно карт</span>
+              <input
+                type="number"
+                min="0"
+                value={scoreA}
+                onChange={(event) =>
+                  updateMapScore("home", event.target.value)
+                }
+              />
+            </label>
 
-            <button
-              type="button"
-              onClick={() =>
-                updateBackendScore(Math.max(0, scoreA - 1), scoreB)
-              }
-            >
-              -1
-            </button>
+            <label>
+              <span>Убийства</span>
+              <input
+                type="number"
+                min="0"
+                value={dotaResultForm.homeKills}
+                onChange={(event) =>
+                  updateDotaResultField("homeKills", event.target.value)
+                }
+              />
+            </label>
           </div>
         </div>
 
-        <div className="main-score" aria-label={`Счёт ${scoreA} : ${scoreB}`}>
-          <span className="main-score-home">{scoreA}</span>
-          <span className="main-score-divider">:</span>
-          <span className="main-score-away">{scoreB}</span>
+        <div className="dota-match-summary">
+          <span className="dota-match-summary-label">Время матча</span>
+          <input
+            className="dota-duration-input"
+            value={dotaResultForm.duration}
+            onChange={(event) =>
+              updateDotaResultField("duration", event.target.value)
+            }
+            placeholder="38:42"
+          />
+
+          <div className="main-score" aria-label={`Карты ${scoreA} : ${scoreB}`}>
+            <span className="main-score-home">{scoreA}</span>
+            <span className="main-score-divider">:</span>
+            <span className="main-score-away">{scoreB}</span>
+          </div>
+
+          <small>Победитель: {dotaWinnerLabel}</small>
+
+          <span
+            className={`dota-result-status dota-result-status-${dotaResultState}`}
+          >
+            {dotaResultStatusLabel}
+          </span>
+
+          {dotaResultError && (
+            <p className="dota-result-error">{dotaResultError}</p>
+          )}
+
+          <button
+            type="button"
+            className="dota-result-save"
+            onClick={handleApplyDotaResult}
+            disabled={dotaResultState === "saving" || isSavingMatchState}
+          >
+            Применить результат
+          </button>
         </div>
 
-        <div className="score-team score-team-b">
+        <div className="score-team score-team-b dota-score-team">
           <h2>{awayTeam}</h2>
 
-          <div className="score-actions">
-            <button
-              type="button"
-              onClick={() => updateBackendScore(scoreA, scoreB + 1)}
-            >
-              +1
-            </button>
+          <div className="dota-team-metrics">
+            <label>
+              <span>Выиграно карт</span>
+              <input
+                type="number"
+                min="0"
+                value={scoreB}
+                onChange={(event) =>
+                  updateMapScore("away", event.target.value)
+                }
+              />
+            </label>
 
-            <button
-              type="button"
-              onClick={() =>
-                updateBackendScore(scoreA, Math.max(0, scoreB - 1))
-              }
-            >
-              -1
-            </button>
+            <label>
+              <span>Убийства</span>
+              <input
+                type="number"
+                min="0"
+                value={dotaResultForm.awayKills}
+                onChange={(event) =>
+                  updateDotaResultField("awayKills", event.target.value)
+                }
+              />
+            </label>
           </div>
         </div>
       </section>

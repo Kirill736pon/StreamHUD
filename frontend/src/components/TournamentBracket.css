@@ -60,6 +60,13 @@
   height: 340px;
 }
 
+.bracket-board-2 {
+  min-width: 360px;
+  width: 360px;
+  height: 220px;
+  margin: 0 auto;
+}
+
 .bracket-node {
   position: absolute;
   width: 220px;
@@ -118,6 +125,13 @@
 .node-4-sf-right {
   left: 642px;
   top: 102px;
+}
+
+/* 2-team layout */
+
+.node-2-final {
+  left: 70px;
+  top: 44px;
 }
 
 /* Cards */
