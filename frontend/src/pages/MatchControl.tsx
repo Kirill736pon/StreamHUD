@@ -23,7 +23,9 @@ import {
   type PlayerStatsCreatePayload,
   updatePlayerStatsRequest,
   type GsiStatus,
-  type GsiHeroSlot,
+  type GsiHero,
+  type GsiSpectatorHeroTeams,
+  type GsiSpectatorPlayerTeams,
   type GsiPlayer,
   type GsiState,
   type GsiObservedPlayer,
@@ -227,7 +229,20 @@ function parseGsiPlayerSlotKey(slotKey: string) {
   return match ? Number(match[0]) : null;
 }
 
-function isSpectatorHeroStructure(hero?: GsiHero): boolean {
+function normalizeGsiTeam(value?: string | number | null) {
+  const token = normalizeToken(value);
+
+  if (token.includes("radiant") || token === "home" || token === "2") {
+    return "radiant";
+  }
+  if (token.includes("dire") || token === "away" || token === "3") {
+    return "dire";
+  }
+
+  return token;
+}
+
+function isSpectatorHeroStructure(hero?: GsiHero | GsiSpectatorHeroTeams): boolean {
   if (!hero || typeof hero !== "object") return false;
   return "team2" in hero || "team3" in hero;
 }
@@ -242,14 +257,14 @@ function findSelectedSpectatorPlayer(state?: GsiState | null): GsiPlayer | null 
   const playerNode = state.player ?? {};
 
   for (const team of teams) {
-    const teamHeroes = (hero as Record<string, Record<string, GsiHeroSlot>>)[team];
+    const teamHeroes = (hero as GsiSpectatorHeroTeams)[team];
     if (!teamHeroes || typeof teamHeroes !== "object") continue;
 
     for (const [slotKey, slotHero] of Object.entries(teamHeroes)) {
       if (!slotHero || typeof slotHero !== "object") continue;
 
       if (slotHero.selected_unit === true) {
-        const teamPlayers = (playerNode as Record<string, Record<string, GsiPlayer>>)[team];
+        const teamPlayers = (playerNode as GsiSpectatorPlayerTeams)[team];
         const slotPlayer =
           teamPlayers && typeof teamPlayers === "object"
             ? (teamPlayers[slotKey] ?? {})
@@ -288,10 +303,9 @@ function getObservedGsiPlayer(state?: GsiState | null) {
 
   // Player mode or fallback: flat allplayers structure.
   const players = Object.entries(state?.allplayers ?? {});
-  const currentHeroName = normalizeHeroToken(
-    isSpectatorHeroStructure(state?.hero) ? undefined : state?.hero?.name
-  );
-  const currentHeroId = isSpectatorHeroStructure(state?.hero) ? undefined : state?.hero?.id;
+  const flatHero = isSpectatorHeroStructure(state?.hero) ? undefined : state?.hero as GsiHero | undefined;
+  const currentHeroName = normalizeHeroToken(flatHero?.name);
+  const currentHeroId = flatHero?.id;
   const flatPlayer = state?.player as GsiPlayer | undefined;
   const currentSlot = flatPlayer?.player_slot ?? flatPlayer?.slot ?? null;
 
@@ -1564,10 +1578,10 @@ function MatchControl() {
           : "Готов";
   const dotaWinnerLabel = winnerPrediction || "Не определён";
   const observedHeroName = normalizeGsiHeroName(
-    gsiObservedPlayer?.hero_name || gsiState?.hero?.name
+    gsiObservedPlayer?.hero_name || (gsiState?.hero as GsiHero | undefined)?.name
   );
   const observedTeamName =
-    gsiObservedPlayer?.team || gsiState?.player?.team || "team unknown";
+    gsiObservedPlayer?.team || (gsiState?.player as GsiPlayer | undefined)?.team || "team unknown";
   const observedSlot =
     gsiObservedPlayer?.player_slot ?? getGsiObservedSlot(gsiState);
   const gsiDebugOutgoing = gsiDebug?.outgoing_payload;
@@ -2243,7 +2257,7 @@ function MatchControl() {
               <span>Sent to site</span>
               <strong>{gsiDebugObserved?.nickname || gsiNickname || "-"}</strong>
               <small>
-                {normalizeGsiHeroName(gsiDebugObserved?.hero_name || gsiState?.hero?.name)} /{" "}
+                {normalizeGsiHeroName(gsiDebugObserved?.hero_name || (gsiState?.hero as GsiHero | undefined)?.name)} /{" "}
                 {gsiDebugObserved?.team || "team unknown"} / slot{" "}
                 {gsiDebugObserved?.player_slot ?? observedSlot ?? "-"}
               </small>

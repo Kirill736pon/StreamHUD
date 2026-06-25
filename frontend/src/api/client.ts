@@ -565,7 +565,7 @@ export type GsiPlayer = {
   slot?: number;
 };
 
-export type GsiHeroSlot = {
+export type GsiHero = {
   name?: string;
   id?: number;
   level?: number;
@@ -575,23 +575,21 @@ export type GsiHeroSlot = {
   selected_unit?: boolean;
 };
 
-export type GsiHero = GsiHeroSlot | {
-  team2?: Record<string, GsiHeroSlot>;
-  team3?: Record<string, GsiHeroSlot>;
+export type GsiSpectatorHeroTeams = {
+  team2?: Record<string, GsiHero>;
+  team3?: Record<string, GsiHero>;
 };
 
-export type GsiPlayerTeamSlots = Record<string, GsiPlayer>;
-
-export type GsiPlayerNested = GsiPlayer | {
-  team2?: GsiPlayerTeamSlots;
-  team3?: GsiPlayerTeamSlots;
+export type GsiSpectatorPlayerTeams = {
+  team2?: Record<string, GsiPlayer>;
+  team3?: Record<string, GsiPlayer>;
 };
 
 export type GsiState = {
   provider?: GsiProvider;
   map?: GsiMap;
-  player?: GsiPlayerNested;
-  hero?: GsiHero;
+  player?: GsiPlayer | GsiSpectatorPlayerTeams;
+  hero?: GsiHero | GsiSpectatorHeroTeams;
   allplayers?: Record<string, GsiPlayer>;
 };
 
