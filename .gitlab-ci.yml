@@ -36,8 +36,8 @@ backend_tests:
   image: python:3.10-slim
   script:
     - cd backend
-    - pip install fastapi uvicorn pytest pytest-cov httpx
-    - pytest --cov=tests/ --cov-report=term-missing tests/
+    - pip install fastapi uvicorn pytest pytest-cov httpx pydantic
+    - python -m pytest --cov=. --cov-report=term-missing tests/ || python -m pytest --cov=. --cov-report=term-missing .
   coverage: '/TOTAL.*\s+(\d+)\%/'
   allow_failure: true
 
