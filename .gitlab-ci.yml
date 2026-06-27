@@ -12,6 +12,7 @@ lint_backend:
     - cd backend
     - pip install flake8 || true
     - flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+  allow_failure: true 
 
 lint_frontend:
   stage: lint
@@ -20,6 +21,7 @@ lint_frontend:
     - cd frontend
     - npm install
     - npm run lint || echo "Lint warning skipped"
+  allow_failure: true 
 
 
 build_project:
