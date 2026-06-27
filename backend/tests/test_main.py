@@ -1,9 +1,18 @@
+from fastapi.testclient import TestClient
 import sys
 import os
 
-def test_simple_check():
-    assert 1 + 1 == 2
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-def test_project_structure():
+try:
+    from app.main import app
+except ImportError:
+    import main
+    app = main.app
 
-    assert os.path.exists(os.path.dirname(__file__))
+client = TestClient(app)
+
+def test_health_check():
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}

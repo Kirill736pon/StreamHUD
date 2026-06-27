@@ -38,7 +38,7 @@ backend_tests:
   script:
     - cd backend
     - pip install fastapi uvicorn pytest pytest-cov httpx pydantic
-    - python -m pytest --cov=. --cov-report=term-missing tests/
+    - python -m pytest --cov=app --cov-report=term-missing tests/
   coverage: '/TOTAL.*\s+(\d+)\%/'
 
 
