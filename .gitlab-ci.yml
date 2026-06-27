@@ -38,8 +38,8 @@ backend_tests:
   script:
     - cd backend
     - pip install fastapi uvicorn pytest pytest-cov httpx pydantic
-    - echo '{"players":[]}' > /tmp/players_response.json # Закрываем первую ошибку
-    - mkdir -p "C:/SWP/streamhud/backend"                  # Закрываем вторую ошибку (создаем путь Linux)
+    - echo '[]' > /tmp/players_response.json              # Записываем чистый список, чтобы срез [:2] сработал!
+    - mkdir -p "C:/SWP/streamhud/backend"
     - python -m pytest --cov=. --cov-report=term-missing tests/
   coverage: '/TOTAL.*\s+(\d+)\%/'
 
