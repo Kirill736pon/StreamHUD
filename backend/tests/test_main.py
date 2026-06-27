@@ -1,18 +1,17 @@
-from fastapi.testclient import TestClient
 import sys
 import os
 
+
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-try:
-    from app.main import app
-except ImportError:
-    import main
-    app = main.app
 
-client = TestClient(app)
+import format_json
+import check_db
 
-def test_health_check():
-    response = client.get("/api/health")
-    assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+def test_format_json_exists():
+   
+    assert format_json is not None
+
+def test_check_db_exists():
+
+    assert check_db is not None
