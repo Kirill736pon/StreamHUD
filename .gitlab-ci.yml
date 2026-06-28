@@ -7,7 +7,7 @@ stages:
 
 frontend-typecheck:
   stage: build
-  image: node:22-slim
+  ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/node:22-slim
   script:
     - cd frontend
     - npm ci
