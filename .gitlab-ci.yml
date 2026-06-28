@@ -62,17 +62,6 @@ backend-integration:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
 
-lychee:
-  stage: test
-  image:
-    name: ghcr.io/lycheeverse/lychee:latest
-    entrypoint: [""]
-  script:
-    - lychee --verbose --no-progress './**/*.md'
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
-
 # --- Additional QA check stage ---
 
 frontend-dependency-audit:

@@ -107,7 +107,6 @@ All automated tests and QRTs run in GitLab CI on every merge request and protect
 frontend-typecheck    # QRT-006: TypeScript type-check gate
 backend-pytest        # QRT-007: Unit tests with coverage gate
 backend-integration   # QRT-001, QRT-003, QRT-004, QRT-005: Integration + benchmark tests
-lychee                # Link checking (not counted as additional QA check)
 frontend-dependency-audit # Additional QA check: runtime dependency vulnerability audit
 ```
 
