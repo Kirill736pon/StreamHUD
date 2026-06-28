@@ -1,53 +1,56 @@
 stages:
-  - lint
   - build
   - test
   - qa_check
 
-default:
-  image: mirror.gcr.io/library/node:18-slim
+# --- Build stage ---
 
-lint_backend:
-  stage: lint
-  image: mirror.gcr.io/library/python:3.10-slim
-  script:
-    - cd backend
-    - pip install flake8 || true
-    - flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
-
-lint_frontend:
-  stage: lint
-  image: mirror.gcr.io/library/node:18-slim
-  script:
-    - cd frontend
-    - npm install || echo "Skipped install"
-    - npm run lint || echo "Lint warning skipped"
-
-build_project:
+frontend-typecheck:
   stage: build
-  image: mirror.gcr.io/library/node:18-slim
+  image: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/node:22-slim
   script:
     - cd frontend
-    - npm install || echo "Skipped install"
-    - npm run build || echo "Build simulated"
+    - npm ci
+    - npx tsc -b --noEmit
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
 
+# --- Test stage ---
 
-backend_tests:
+backend-pytest:
   stage: test
-  image: mirror.gcr.io/library/python:3.10-slim
+  image: python:3.11-slim
   script:
     - cd backend
-    - pip install fastapi uvicorn pytest pytest-cov httpx pydantic
-    - echo '[]' > /tmp/players_response.json
-    - mkdir -p "C:/SWP/streamhud/backend/data"            # Теперь создаем путь вместе с папкой data!
-    - python -m pytest --cov=. --cov-report=term-missing tests/
-  coverage: '/TOTAL.*\s+(\d+)\%/'
+    - pip install -e ".[test]"
+    - pytest tests/unit/ --cov=app/services/gsi_service --cov=app/ws_manager --cov=app/routers/score_timer_router --cov-fail-under=30 -v --tb=short
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
 
-
-dependency_audit:
-  stage: qa_check
-  image: mirror.gcr.io/library/node:18-slim
+backend-integration:
+  stage: test
+  image: python:3.11-slim
+  services: []
   script:
-    - cd frontend
-    - npm install || echo "Skipped install"
-    - npm audit || echo "Audit completed"
+    - cd backend
+    - pip install -e ".[test]"
+    - uvicorn app.main:app --host 127.0.0.1 --port 8002 &
+    - sleep 3
+    - pytest tests/integration/ tests/benchmark/ tests/load/ -v --tb=short
+    - kill %1 2>/dev/null || true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+lychee:
+  stage: test
+  image:
+    name: lycheeverse/lychee:latest
+    entrypoint: [""]
+  script:
+    - lychee --verbose --no-progress './**/*.md'
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
