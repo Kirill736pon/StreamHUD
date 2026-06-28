@@ -5,7 +5,7 @@ The backend exposes a FastAPI REST API.
 Local Swagger UI:
 
 ```text
-http://127.0.0.1:8002/docs
+http://127.0.0.1:8000/docs
 ```
 
 Health check:

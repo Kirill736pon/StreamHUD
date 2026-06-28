@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   LiveKitRoom,
@@ -19,7 +19,6 @@ function CameraClient() {
   );
   const [errorMessage, setErrorMessage] = useState("");
   const [localParticipant, setLocalParticipant] = useState<LocalParticipant | null>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     if (!token) {

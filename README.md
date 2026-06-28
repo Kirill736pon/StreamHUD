@@ -207,7 +207,7 @@ Use this scenario to verify that MVP v0 works correctly.
 2. Open:
 
 ```text
-http://127.0.0.1:8002/api/health
+http://127.0.0.1:8000/api/health
 ```
 
 3. Check that response is:
@@ -269,7 +269,7 @@ GET  /api/matches/{match_id}/overlay
 Full API documentation is available at:
 
 ```text
-http://127.0.0.1:8002/docs
+http://127.0.0.1:8000/docs
 ```
 
 ## Environment files
@@ -289,7 +289,7 @@ frontend/.env.local
 Example:
 
 ```env
-VITE_API_URL=http://127.0.0.1:8002
+VITE_API_URL=http://127.0.0.1:8000
 ```
 
 Do not commit `.env.local`.

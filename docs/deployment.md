@@ -15,7 +15,7 @@ The backend can be run locally with:
 ```bash
 cd backend
 source venv/bin/activate
-python -m uvicorn app.main:app --reload --port 8002
+python -m uvicorn app.main:app --reload --port 8000
 ```
 
 For a VM/demo environment, use a public host/port only with sanitized demo data and no real credentials.
@@ -47,7 +47,7 @@ frontend/.env.local
 Example:
 
 ```env
-VITE_API_URL=http://127.0.0.1:8002
+VITE_API_URL=http://127.0.0.1:8000
 ```
 
 Do not commit real `.env` files.

@@ -21,6 +21,8 @@ backend/.venv/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.coverage
+backend/.coverage
 
 # Local databases and generated runtime data
 backend/data/

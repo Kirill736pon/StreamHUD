@@ -24,13 +24,13 @@ python3 -m venv venv
 source venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload --port 8002
+python -m uvicorn app.main:app --reload --port 8000
 ```
 
 Backend health check:
 
 ```text
-http://127.0.0.1:8002/api/health
+http://127.0.0.1:8000/api/health
 ```
 
 Expected response:
@@ -42,7 +42,7 @@ Expected response:
 Swagger UI:
 
 ```text
-http://127.0.0.1:8002/docs
+http://127.0.0.1:8000/docs
 ```
 
 ## Frontend setup
@@ -59,7 +59,7 @@ npm run dev
 The frontend environment should contain:
 
 ```env
-VITE_API_URL=http://127.0.0.1:8002
+VITE_API_URL=http://127.0.0.1:8000
 ```
 
 Open the app:
@@ -81,8 +81,8 @@ Password: admin123
 
 Check that:
 
-- backend is running on port `8002`;
-- `frontend/.env.local` contains `VITE_API_URL=http://127.0.0.1:8002`;
+- backend is running on port `8000`;
+- `frontend/.env.local` contains `VITE_API_URL=http://127.0.0.1:8000`;
 - the frontend dev server was restarted after editing `.env.local`.
 
 ### Backend dependencies fail to install
