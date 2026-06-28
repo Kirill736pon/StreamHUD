@@ -108,35 +108,35 @@ frontend-typecheck    # QRT-006: TypeScript type-check gate
 backend-pytest        # QRT-007: Unit tests with coverage gate
 backend-integration   # QRT-001, QRT-003, QRT-004, QRT-005: Integration + benchmark tests
 lychee                # Link checking (not counted as additional QA check)
+frontend-dependency-audit # Additional QA check: runtime dependency vulnerability audit
 ```
 
 CI pipeline: [https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/pipelines](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/pipelines)
 
 ## Additional QA Check
 
-**Selected QA Check:** Docker build smoke test
+**Selected QA Check:** Frontend runtime dependency audit
 
-**Objective:** Verify that the Docker image builds successfully and the application starts without runtime errors.
+**Objective:** Detect high-severity or critical vulnerabilities in runtime frontend dependencies before merge.
 
-**Why this matters:** StreamHUD is deployed via Docker Compose. A broken Docker build blocks deployment and prevents the customer from accessing the product. This check catches dependency issues, missing files, or configuration errors before they reach production.
+**Why this matters:** StreamHUD is used as a browser-based broadcast control and overlay tool. Vulnerable runtime packages can expose the operator UI, deployed demo, or customer-facing artifact to avoidable security risk.
 
-**Where it runs:** Manual verification before release (can be added to CI as a future enhancement).
+**Where it runs:** GitLab CI, `frontend-dependency-audit` job in the `qa_check` stage.
 
 **How to run:**
 
 ```bash
-docker-compose build
-docker-compose up -d
-docker-compose logs backend
-docker-compose logs frontend
+cd frontend
+npm ci
+npm audit --omit=dev --audit-level=high
 ```
 
-**Expected result:** Both services start without errors; `GET /api/health` returns `{"status":"ok"}`.
+**Expected result:** The audit exits successfully with no high-severity or critical runtime dependency vulnerabilities.
 
 **Limitations / Deferred work:**
-- Docker build is not yet automated in CI (planned for future Sprint)
-- No automated health-check in CI after container startup
-- Frontend E2E tests not yet implemented (planned)
+- The audit focuses on runtime frontend dependencies and omits development-only packages.
+- Docker build smoke testing is still planned as a future CI enhancement.
+- Frontend E2E tests are not yet implemented.
 
 ---
 
@@ -150,13 +150,13 @@ The project uses GitLab CI to automatically run quality gates on every commit an
 
 ### Pipeline Structure
 Our GitLab CI configuration (`.gitlab-ci.yml`) runs the following checks:
-1. **Lint** — Static code analysis for both Frontend and Backend.
+1. **Lint** — Static code analysis for the frontend.
 2. **Build** — Verifies that frontend assets compile and backend dependencies install without issues.
 3. **Tests & Coverage** — Runs automated unit and integration tests.
-4. **Additional QA Check (Dependency Audit)** — Scans project dependencies for known security vulnerabilities.
+4. **Additional QA Check (Dependency Audit)** — Scans frontend runtime dependencies for known high-severity or critical vulnerabilities.
 
 ### Why Dependency Audit Matters as a QA Check
-We have chosen **Dependency Audit** as our additional QA check. In modern software development, a large portion of the codebase relies on third-party packages. Automated dependency auditing (using `npm audit` for Frontend and `pip-audit` or `safety` for Backend) allows us to detect known vulnerabilities (CVEs) before they reach production. This significantly reduces the attack surface and ensures software supply chain security.
+We have chosen **Dependency Audit** as our additional QA check. In modern software development, a large portion of the codebase relies on third-party packages. The current CI gate uses `npm audit --omit=dev --audit-level=high` for frontend runtime dependencies, which allows us to detect known high-severity or critical vulnerabilities before they reach production. Backend dependency auditing can be added as a future enhancement.
 
 ---
 
