@@ -1,6 +1,7 @@
 stages:
   - build
   - test
+  - qa_check
 
 # --- Build stage ---
 

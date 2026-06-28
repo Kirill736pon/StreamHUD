@@ -60,6 +60,13 @@
   height: 340px;
 }
 
+.bracket-board-2 {
+  min-width: 360px;
+  width: 360px;
+  height: 220px;
+  margin: 0 auto;
+}
+
 .bracket-node {
   position: absolute;
   width: 220px;
@@ -118,6 +125,13 @@
 .node-4-sf-right {
   left: 642px;
   top: 102px;
+}
+
+/* 2-team layout */
+
+.node-2-final {
+  left: 70px;
+  top: 44px;
 }
 
 /* Cards */
@@ -406,4 +420,22 @@
   top: 170px;
   width: 10px;
   height: 2px;
+}
+
+.bracket-add-match-button {
+  width: 100%;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 220, 255, 0.34);
+  background: rgba(0, 220, 255, 0.08);
+  color: #35e6ff;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.bracket-add-match-button:hover {
+  background: rgba(0, 220, 255, 0.16);
+  border-color: rgba(0, 220, 255, 0.56);
 }

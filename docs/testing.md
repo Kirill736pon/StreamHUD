@@ -144,87 +144,30 @@ docker-compose logs frontend
 
 ### Backend smoke check
 
-Start backend:
+## 1. Automated Testing & CI/CD Pipeline
 
+The project uses GitLab CI to automatically run quality gates on every commit and Merge Request. The pipeline ensures that the application is linted, builds successfully, passes all tests, and satisfies security audits.
+
+### Pipeline Structure
+Our GitLab CI configuration (`.gitlab-ci.yml`) runs the following checks:
+1. **Lint** — Static code analysis for both Frontend and Backend.
+2. **Build** — Verifies that frontend assets compile and backend dependencies install without issues.
+3. **Tests & Coverage** — Runs automated unit and integration tests.
+4. **Additional QA Check (Dependency Audit)** — Scans project dependencies for known security vulnerabilities.
+
+### Why Dependency Audit Matters as a QA Check
+We have chosen **Dependency Audit** as our additional QA check. In modern software development, a large portion of the codebase relies on third-party packages. Automated dependency auditing (using `npm audit` for Frontend and `pip-audit` or `safety` for Backend) allows us to detect known vulnerabilities (CVEs) before they reach production. This significantly reduces the attack surface and ensures software supply chain security.
+
+---
+
+## 2. Running Tests Locally
+
+### Backend Tests & Coverage
+To run backend unit and integration tests locally and generate a coverage report:
 ```bash
 cd backend
 source venv/bin/activate
-python -m uvicorn app.main:app --reload --port 8002
-```
+pip install -r requirements-dev.txt
 
-Open:
-
-```text
-http://127.0.0.1:8002/api/health
-```
-
-Expected response:
-
-```json
-{"status":"ok"}
-```
-
-## Frontend smoke check
-
-Start frontend:
-
-```bash
-cd frontend
-npm run dev
-```
-
-Open:
-
-```text
-http://localhost:5173/login
-```
-
-Use demo credentials:
-
-```text
-admin / admin123
-```
-
-## MVP v0 demo flow
-
-1. Login as admin.
-2. Open tournament list.
-3. Open a tournament.
-4. Open match list.
-5. Open match control.
-6. Change the score for one team.
-7. Check that UI shows updated score.
-8. Open overlay preview.
-9. Check that overlay preview displays the same match data.
-10. Refresh the page and check that saved backend state is still available where supported.
-
-## API manual check
-
-Use Swagger UI:
-
-```text
-http://127.0.0.1:8002/docs
-```
-
-Recommended checks:
-
-- `GET /api/health`
-- `POST /api/auth/login`
-- `GET /api/tournaments`
-- `POST /api/tournaments`
-- `GET /api/matches`
-- `PATCH /api/matches/{match_id}/game/score`
-- `GET /api/matches/{match_id}/overlay`
-
-## Merge request testing note
-
-Every merge request should document what was tested. If a change is documentation-only, write that no runtime testing was needed and explain why.
-
-Minimum MR testing format:
-
-```text
-Testing performed:
-- Frontend: npm run dev, checked login page
-- Backend: uvicorn started, /api/health returned {"status":"ok"}
-- Manual flow: login -> tournament -> match control -> score update -> overlay preview
-```
+# Run pytest with coverage reporting
+pytest --cov=app --cov-report=term-missing

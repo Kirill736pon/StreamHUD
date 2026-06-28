@@ -44,6 +44,41 @@ class TeamResponse(BaseModel):
     id: str
     name: str
     seed: int
+    group_name: Optional[str] = None
+
+
+class TeamGroupUpdate(BaseModel):
+    group_name: Optional[str] = None
+
+
+class AutoAssignGroupsRequest(BaseModel):
+    group_count: int = Field(default=2, ge=1, le=4)
+
+
+class GroupStandingResponse(BaseModel):
+    team_id: str
+    team_name: str
+    group_name: str
+    played: int
+    wins: int
+    losses: int
+    score_for: int
+    score_against: int
+    score_diff: int
+    rank: int
+
+
+class PlayoffFromGroupsRequest(BaseModel):
+    qualifiers_per_group: int = Field(default=2, ge=1, le=2)
+    playoff_size: int = Field(default=4)
+
+    @field_validator("playoff_size")
+    @classmethod
+    def validate_playoff_size(cls, value: int) -> int:
+        if value not in {2, 4, 8}:
+            raise ValueError("playoff_size must be 2, 4, or 8")
+
+        return value
 
 
 # --- Match ---
@@ -63,6 +98,8 @@ class MatchCreate(BaseModel):
     tournament_id: Optional[str] = None
     round_name: Optional[str] = None
     match_format: Optional[str] = None
+    stage_type: str = "group"
+    group_name: Optional[str] = None
 
 
 class MatchUpdate(BaseModel):
@@ -70,6 +107,13 @@ class MatchUpdate(BaseModel):
     away_team: Optional[str] = None
     status: Optional[str] = None
     sport: Optional[str] = None
+    stage_type: Optional[str] = None
+    group_name: Optional[str] = None
+
+
+class BracketAssignMatch(BaseModel):
+    match_id: str
+    slot_key: str
 
 
 class MatchResponse(BaseModel):
@@ -81,11 +125,14 @@ class MatchResponse(BaseModel):
     status: str = "scheduled"
     timer_seconds: int = 0
     sport: str
+    stage_type: str = "group"
+    group_name: Optional[str] = None
     created_at: datetime
     start_time: Optional[datetime] = None
 
     tournament_id: Optional[str] = None
     bracket_id: Optional[str] = None
+    template_slot_key: Optional[str] = None
     round_index: Optional[int] = None
     round_name: Optional[str] = None
     bracket_order: Optional[int] = None
@@ -95,6 +142,8 @@ class MatchResponse(BaseModel):
     # Dota 2 fields
     duration: Optional[int] = None
     radiant_win: Optional[bool] = None
+    home_kills: int = 0
+    away_kills: int = 0
     dota_match_id: Optional[str] = None
     first_blood_time: Optional[int] = None
 
@@ -109,6 +158,14 @@ class ScoreUpdate(BaseModel):
 class TimerUpdate(BaseModel):
     action: str  # "start", "pause", "reset", "set"
     seconds: Optional[int] = None
+
+
+class DotaMatchResultUpdate(BaseModel):
+    home_score: int = Field(default=0, ge=0)
+    away_score: int = Field(default=0, ge=0)
+    home_kills: int = Field(default=0, ge=0)
+    away_kills: int = Field(default=0, ge=0)
+    duration: Optional[int] = Field(default=None, ge=0)
 
 
 # --- Player Stats ---
@@ -256,6 +313,10 @@ class OverlayConfig(BaseModel):
     # Stored on backend so OBS and browser share one state.
     home_camera_url: str = ""
     away_camera_url: str = ""
+    player_camera_urls: dict[str, str] = Field(default_factory=dict)
+    caster_camera_url: str = ""
+    waiting_stage_label: str = ""
+    waiting_timer_seconds: Optional[int] = None
     theme: str = "red"
     selected_player_id: str = "radiant-1"
     selected_stats_mode: str = "full"
@@ -286,6 +347,7 @@ class BracketTeamResponse(BaseModel):
 
 class BracketMatchResponse(BaseModel):
     id: str
+    template_slot_key: Optional[str] = None
     round_index: int
     round_name: str
     bracket_order: int

@@ -2,16 +2,18 @@ import { Link, useParams } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type BackendMatch,
+  applyDotaResultRequest,
   createPlayerStatsRequest,
   deletePlayerStatsRequest,
   getGameStateRequest,
+  getGsiDebugRequest,
+  getGsiStateRequest,
   getOverlayConfigRequest,
   getPlayersRequest,
   getGsiStatusRequest,
   type MatchStatus,
   updateOverlayConfigRequest,
   updateMatchRequest,
-  updateScoreRequest,
   updateTimerRequest,
   type BackendPlayerStats,
   type HudMode,
@@ -21,6 +23,13 @@ import {
   type PlayerStatsCreatePayload,
   updatePlayerStatsRequest,
   type GsiStatus,
+  type GsiHero,
+  type GsiSpectatorHeroTeams,
+  type GsiSpectatorPlayerTeams,
+  type GsiPlayer,
+  type GsiState,
+  type GsiObservedPlayer,
+  type GsiDebugSnapshot,
 } from "../api/client";
 import { useWebSocket } from "../context/WebSocketContext";
 import "./MatchControl.css";
@@ -43,9 +52,19 @@ type PlayerStatsDraft = {
   isNew?: boolean;
 };
 
+type DotaResultDraft = {
+  duration: string;
+  homeKills: string;
+  awayKills: string;
+};
+
 type HudOverlaySettings = {
   homeCameraUrl: string;
   awayCameraUrl: string;
+  playerCameraUrls: Record<string, string>;
+  casterCameraUrl: string;
+  waitingStageLabel: string;
+  waitingTimerSeconds: number | null;
   theme: HudTheme;
   selectedPlayerId: string;
   selectedStatsMode: HudStatsMode;
@@ -58,6 +77,10 @@ type HudSaveState = "saved" | "unsaved" | "saving" | "failed";
 const DEFAULT_HUD_SETTINGS: HudOverlaySettings = {
   homeCameraUrl: "",
   awayCameraUrl: "",
+  playerCameraUrls: {},
+  casterCameraUrl: "",
+  waitingStageLabel: "",
+  waitingTimerSeconds: null,
   theme: "red",
   selectedPlayerId: "",
   selectedStatsMode: "full",
@@ -116,6 +139,233 @@ function formatTimer(totalSeconds: number) {
   )}`;
 }
 
+function formatDurationInput(totalSeconds?: number | null) {
+  if (totalSeconds === null || totalSeconds === undefined) {
+    return "";
+  }
+
+  const safeSeconds = Math.max(0, totalSeconds);
+  const minutes = Math.floor(safeSeconds / 60);
+  const seconds = safeSeconds % 60;
+
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+function parseDurationField(value: string, label: string) {
+  const trimmed = value.trim();
+
+  if (!trimmed) {
+    return { seconds: null, error: "" };
+  }
+
+  if (!trimmed.includes(":")) {
+    const seconds = Number(trimmed);
+
+    if (!Number.isInteger(seconds) || seconds < 0) {
+      return { seconds: null, error: `${label}: укажите секунды или mm:ss.` };
+    }
+
+    return { seconds, error: "" };
+  }
+
+  const parts = trimmed.split(":");
+
+  if (parts.length !== 2) {
+    return { seconds: null, error: `${label}: используйте формат mm:ss.` };
+  }
+
+  const minutes = Number(parts[0]);
+  const seconds = Number(parts[1]);
+
+  if (
+    !Number.isInteger(minutes) ||
+    !Number.isInteger(seconds) ||
+    minutes < 0 ||
+    seconds < 0 ||
+    seconds > 59
+  ) {
+    return { seconds: null, error: `${label}: используйте формат mm:ss.` };
+  }
+
+  return { seconds: minutes * 60 + seconds, error: "" };
+}
+
+function parseIntegerField(value: string, label: string) {
+  const trimmed = value.trim();
+
+  if (!trimmed) {
+    return { value: 0, error: "" };
+  }
+
+  const parsedValue = Number(trimmed);
+
+  if (!Number.isInteger(parsedValue) || parsedValue < 0) {
+    return { value: 0, error: `${label}: укажите целое число 0 или больше.` };
+  }
+
+  return { value: parsedValue, error: "" };
+}
+
+function normalizeGsiHeroName(heroName?: string) {
+  if (!heroName) return "Неизвестно";
+
+  return heroName
+    .replace(/^npc_dota_hero_/, "")
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function normalizeToken(value?: string | number | null) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase();
+}
+
+function normalizeHeroToken(value?: string | number | null) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/^npc_dota_hero_/, "")
+    .replace(/_/g, " ");
+}
+
+function parseGsiPlayerSlotKey(slotKey: string) {
+  const match = slotKey.match(/\d+/);
+  return match ? Number(match[0]) : null;
+}
+
+function normalizeGsiTeam(value?: string | number | null) {
+  const token = normalizeToken(value);
+
+  if (token.includes("radiant") || token === "home" || token === "2") {
+    return "radiant";
+  }
+  if (token.includes("dire") || token === "away" || token === "3") {
+    return "dire";
+  }
+
+  return token;
+}
+
+function isSpectatorHeroStructure(hero?: GsiHero | GsiSpectatorHeroTeams): boolean {
+  if (!hero || typeof hero !== "object") return false;
+  return "team2" in hero || "team3" in hero;
+}
+
+function findSelectedSpectatorPlayer(state?: GsiState | null): GsiPlayer | null {
+  if (!state) return null;
+
+  const hero = state.hero;
+  if (!isSpectatorHeroStructure(hero)) return null;
+
+  const teams = ["team2", "team3"] as const;
+  const playerNode = state.player ?? {};
+
+  for (const team of teams) {
+    const teamHeroes = (hero as GsiSpectatorHeroTeams)[team];
+    if (!teamHeroes || typeof teamHeroes !== "object") continue;
+
+    for (const [slotKey, slotHero] of Object.entries(teamHeroes)) {
+      if (!slotHero || typeof slotHero !== "object") continue;
+
+      if (slotHero.selected_unit === true) {
+        const teamPlayers = (playerNode as GsiSpectatorPlayerTeams)[team];
+        const slotPlayer =
+          teamPlayers && typeof teamPlayers === "object"
+            ? (teamPlayers[slotKey] ?? {})
+            : {};
+
+        const teamLabel = normalizeGsiTeam(team);
+        const slotNumber = parseGsiPlayerSlotKey(slotKey);
+
+        return {
+          name: slotPlayer.name ?? undefined,
+          steamid: slotPlayer.steamid ?? undefined,
+          accountid: slotPlayer.accountid ?? undefined,
+          team: teamLabel,
+          team_name: teamLabel,
+          player_slot: slotNumber ?? undefined,
+          slot: slotNumber ?? undefined,
+          hero_id: slotHero.id ?? undefined,
+          hero_name: slotHero.name ?? undefined,
+          kills: slotPlayer.kills ?? undefined,
+          deaths: slotPlayer.deaths ?? undefined,
+          assists: slotPlayer.assists ?? undefined,
+          net_worth: slotPlayer.net_worth ?? slotPlayer.gold ?? undefined,
+          last_hits: slotPlayer.last_hits ?? undefined,
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+function getObservedGsiPlayer(state?: GsiState | null) {
+  // Spectator mode: find the selected_unit player in team-based structure.
+  const selected = findSelectedSpectatorPlayer(state);
+  if (selected) return selected;
+
+  // Player mode or fallback: flat allplayers structure.
+  const players = Object.entries(state?.allplayers ?? {});
+  const flatHero = isSpectatorHeroStructure(state?.hero) ? undefined : state?.hero as GsiHero | undefined;
+  const currentHeroName = normalizeHeroToken(flatHero?.name);
+  const currentHeroId = flatHero?.id;
+  const flatPlayer = state?.player as GsiPlayer | undefined;
+  const currentSlot = flatPlayer?.player_slot ?? flatPlayer?.slot ?? null;
+
+  if (players.length === 0) {
+    return flatPlayer ?? null;
+  }
+
+  const byHero = players.find(([, player]) => {
+    const playerHeroName = normalizeHeroToken(player.hero_name);
+    const heroMatches =
+      Boolean(currentHeroName && playerHeroName === currentHeroName) ||
+      Boolean(currentHeroId && player.hero_id === currentHeroId);
+
+    return heroMatches;
+  });
+
+  if (byHero) return byHero[1];
+
+  const bySlot = players.find(([slotKey, player]) => {
+    const slot = player.player_slot ?? player.slot;
+    const slotKeyNumber = parseGsiPlayerSlotKey(slotKey);
+    return (
+      slot === currentSlot ||
+      slotKeyNumber === currentSlot ||
+      normalizeToken(slotKey) === normalizeToken(currentSlot)
+    );
+  });
+
+  if (bySlot) return bySlot[1];
+
+  return flatPlayer ?? null;
+}
+
+function getGsiNicknameFromState(state?: GsiState | null) {
+  return getObservedGsiPlayer(state)?.name || null;
+}
+
+function getGsiObservedSlot(state?: GsiState | null) {
+  const observedPlayer = getObservedGsiPlayer(state);
+  return observedPlayer?.player_slot ?? observedPlayer?.slot ?? null;
+}
+
+function formatGsiDebugTime(seconds?: number | null) {
+  if (seconds === null || seconds === undefined) {
+    return "no updates";
+  }
+
+  if (seconds < 1) {
+    return "just now";
+  }
+
+  return `${seconds}s ago`;
+}
+
 const DEMO_HOME_PLAYERS = [
   { player_name: "Apex", role: "Мид", hero_name: "Invoker", kills: 14, assists: 2, deaths: 0, net_worth: 10400, last_hits: 126 },
   { player_name: "Mars", role: "Оффлейн", hero_name: "Mars", kills: 0, assists: 1, deaths: 0, net_worth: 7200, last_hits: 82 },
@@ -140,6 +390,10 @@ function overlayConfigToSettings(config: OverlayConfig): HudOverlaySettings {
   return {
     homeCameraUrl: config.home_camera_url,
     awayCameraUrl: config.away_camera_url,
+    playerCameraUrls: config.player_camera_urls ?? {},
+    casterCameraUrl: config.caster_camera_url ?? "",
+    waitingStageLabel: config.waiting_stage_label ?? "",
+    waitingTimerSeconds: config.waiting_timer_seconds ?? null,
     theme: config.theme,
     selectedPlayerId: config.selected_player_id,
     selectedStatsMode: config.selected_stats_mode,
@@ -156,6 +410,10 @@ function settingsToOverlayConfig(settings: HudOverlaySettings): OverlayConfig {
     selected_player_ids: [],
     home_camera_url: settings.homeCameraUrl,
     away_camera_url: settings.awayCameraUrl,
+    player_camera_urls: settings.playerCameraUrls,
+    caster_camera_url: settings.casterCameraUrl,
+    waiting_stage_label: settings.waitingStageLabel,
+    waiting_timer_seconds: settings.waitingTimerSeconds,
     theme: settings.theme,
     selected_player_id: settings.selectedPlayerId,
     selected_stats_mode: settings.selectedStatsMode,
@@ -288,12 +546,29 @@ function MatchControl() {
   const [roundName, setRoundName] = useState("Матч");
   const [backendMessage, setBackendMessage] = useState("");
   const [isSavingMatchState, setIsSavingMatchState] = useState(false);
+  const [dotaResultForm, setDotaResultForm] = useState<DotaResultDraft>({
+    duration: "",
+    homeKills: "0",
+    awayKills: "0",
+  });
+  const [dotaResultState, setDotaResultState] = useState<
+    "idle" | "saving" | "saved" | "failed"
+  >("idle");
+  const [dotaResultError, setDotaResultError] = useState("");
 
   const [gsiConnected, setGsiConnected] = useState(false);
   const [gsiNickname, setGsiNickname] = useState<string | null>(null);
+  const [gsiState, setGsiState] = useState<GsiState | null>(null);
+  const [gsiObservedPlayer, setGsiObservedPlayer] =
+    useState<GsiObservedPlayer | null>(null);
+  const [gsiDebug, setGsiDebug] = useState<GsiDebugSnapshot | null>(null);
 
   const [homeCameraUrl, setHomeCameraUrl] = useState("");
   const [awayCameraUrl, setAwayCameraUrl] = useState("");
+  const [playerCameraUrls, setPlayerCameraUrls] = useState<Record<string, string>>({});
+  const [casterCameraUrl, setCasterCameraUrl] = useState("");
+  const [waitingStageLabel, setWaitingStageLabel] = useState("");
+  const [waitingTimerInput, setWaitingTimerInput] = useState("");
   const [hudTheme, setHudTheme] = useState<HudTheme>("red");
   const [selectedPlayerId, setSelectedPlayerId] = useState("");
   const [selectedStatsMode, setSelectedStatsMode] = useState<HudStatsMode>("full");
@@ -315,8 +590,15 @@ function MatchControl() {
 
   const overlayPath = `/overlay/${apiMatchId}`;
   const previewPath = `/overlay-preview/${apiMatchId}`;
-  const radiantCameraPath = `/player-camera/${apiMatchId}/radiant`;
-  const direCameraPath = `/player-camera/${apiMatchId}/dire`;
+  const tournamentBracketOverlayPath = tournamentId
+    ? `/overlay/tournaments/${tournamentId}/bracket`
+    : "";
+  const tournamentScheduleOverlayPath = tournamentId
+    ? `/overlay/tournaments/${tournamentId}/schedule`
+    : "";
+  const tournamentStandingsOverlayPath = tournamentId
+    ? `/overlay/tournaments/${tournamentId}/standings`
+    : "";
 
   const buildFullUrl = useCallback((path: string) => {
     return `${window.location.origin}${path}`;
@@ -324,8 +606,16 @@ function MatchControl() {
 
   const obsUrl = buildFullUrl(overlayPath);
   const previewUrl = buildFullUrl(previewPath);
-  const radiantCameraUrl = buildFullUrl(radiantCameraPath);
-  const direCameraUrl = buildFullUrl(direCameraPath);
+  const gsiDebugUrl = buildFullUrl("/api/dota/gsi/debug");
+  const tournamentBracketOverlayUrl = tournamentBracketOverlayPath
+    ? buildFullUrl(tournamentBracketOverlayPath)
+    : "";
+  const tournamentScheduleOverlayUrl = tournamentScheduleOverlayPath
+    ? buildFullUrl(tournamentScheduleOverlayPath)
+    : "";
+  const tournamentStandingsOverlayUrl = tournamentStandingsOverlayPath
+    ? buildFullUrl(tournamentStandingsOverlayPath)
+    : "";
 
   const winnerPrediction = useMemo(() => {
     if (scoreA === scoreB) {
@@ -369,6 +659,11 @@ function MatchControl() {
     timerSecondsRef.current = backendMatch.timer_seconds;
     setTournamentId(backendMatch.tournament_id || null);
     setRoundName(getRoundLabel(backendMatch.round_name || "Матч"));
+    setDotaResultForm({
+      duration: formatDurationInput(backendMatch.duration),
+      homeKills: String(backendMatch.home_kills ?? 0),
+      awayKills: String(backendMatch.away_kills ?? 0),
+    });
   }, []);
 
   useEffect(() => {
@@ -379,6 +674,10 @@ function MatchControl() {
 
       setHomeCameraUrl(localSettings.homeCameraUrl);
       setAwayCameraUrl(localSettings.awayCameraUrl);
+      setPlayerCameraUrls(localSettings.playerCameraUrls ?? {});
+      setCasterCameraUrl(localSettings.casterCameraUrl);
+      setWaitingStageLabel(localSettings.waitingStageLabel);
+      setWaitingTimerInput(formatDurationInput(localSettings.waitingTimerSeconds));
       setHudTheme(localSettings.theme);
       setSelectedPlayerId(localSettings.selectedPlayerId);
       setSelectedStatsMode(localSettings.selectedStatsMode);
@@ -395,6 +694,10 @@ function MatchControl() {
 
         setHomeCameraUrl(backendSettings.homeCameraUrl);
         setAwayCameraUrl(backendSettings.awayCameraUrl);
+        setPlayerCameraUrls(backendSettings.playerCameraUrls ?? {});
+        setCasterCameraUrl(backendSettings.casterCameraUrl);
+        setWaitingStageLabel(backendSettings.waitingStageLabel);
+        setWaitingTimerInput(formatDurationInput(backendSettings.waitingTimerSeconds));
         setHudTheme(backendSettings.theme);
         setSelectedPlayerId(backendSettings.selectedPlayerId);
         setSelectedStatsMode(backendSettings.selectedStatsMode);
@@ -479,8 +782,11 @@ function MatchControl() {
 
   // WebSocket: subscribe to match channel for real-time updates from other users
   useEffect(() => {
-    const channel = `match:${apiMatchId}`;
-    subscribe(channel);
+    const matchChannel = `match:${apiMatchId}`;
+    const gsiChannel = "gsi";
+
+    subscribe(matchChannel);
+    subscribe(gsiChannel);
 
     const handleRemoteScoreUpdate = (msg: { data: unknown }) => {
       const updatedMatch = msg.data as BackendMatch;
@@ -508,9 +814,33 @@ function MatchControl() {
     };
 
     const handleGsiUpdate = (msg: { data: unknown }) => {
-      const payload = msg.data as { nickname: string | null; connected: boolean };
-      setGsiNickname(payload.nickname);
+      const payload = msg.data as {
+        nickname: string | null;
+        connected: boolean;
+        observed_player?: GsiObservedPlayer;
+        state?: GsiState;
+      };
+      const nextNickname =
+        payload.nickname ||
+        payload.observed_player?.nickname ||
+        getGsiNicknameFromState(payload.state);
+
+      setGsiNickname(nextNickname);
       setGsiConnected(payload.connected);
+      setGsiObservedPlayer(payload.observed_player ?? null);
+
+      if (payload.state) {
+        setGsiState(payload.state);
+      }
+
+      console.info("[StreamHUD GSI][WS] payload sent to site", {
+        connected: payload.connected,
+        nickname: nextNickname,
+        observedPlayer: payload.observed_player,
+        topLevelPlayer: payload.state?.player,
+        topLevelHero: payload.state?.hero,
+        allplayersCount: Object.keys(payload.state?.allplayers ?? {}).length,
+      });
     };
 
     addListener("score_updated", handleRemoteScoreUpdate);
@@ -522,7 +852,8 @@ function MatchControl() {
     addListener("dota_gsi_update", handleGsiUpdate);
 
     return () => {
-      unsubscribe(channel);
+      unsubscribe(matchChannel);
+      unsubscribe(gsiChannel);
       removeListener("score_updated", handleRemoteScoreUpdate);
       removeListener("timer_updated", handleRemoteTimerUpdate);
       removeListener("match_updated", handleRemoteMatchUpdate);
@@ -539,25 +870,46 @@ function MatchControl() {
 
   // GSI status polling
   useEffect(() => {
-    getGsiStatusRequest()
-      .then((status: GsiStatus) => {
+    Promise.all([
+      getGsiStatusRequest(),
+      getGsiStateRequest(),
+      getGsiDebugRequest(),
+    ])
+      .then(([status, state, debug]: [GsiStatus, GsiState, GsiDebugSnapshot]) => {
         setGsiConnected(status.connected);
-        if (status.nickname) {
-          setGsiNickname(status.nickname);
-        }
+        setGsiState(status.state ?? state);
+        setGsiObservedPlayer(status.observed_player ?? null);
+        setGsiDebug(debug);
+        setGsiNickname(
+          status.nickname ||
+            status.observed_player?.nickname ||
+            getGsiNicknameFromState(status.state ?? state)
+        );
       })
       .catch(() => {
         setGsiConnected(false);
       });
 
     const intervalId = window.setInterval(() => {
-      getGsiStatusRequest()
-        .then((status: GsiStatus) => {
-          setGsiConnected(status.connected);
-          if (status.nickname && !gsiNickname) {
-            setGsiNickname(status.nickname);
+      Promise.all([
+        getGsiStatusRequest(),
+        getGsiStateRequest(),
+        getGsiDebugRequest(),
+      ])
+        .then(
+          ([status, state, debug]: [GsiStatus, GsiState, GsiDebugSnapshot]) => {
+            const nextState = status.state ?? state;
+            setGsiConnected(status.connected);
+            setGsiState(nextState);
+            setGsiObservedPlayer(status.observed_player ?? null);
+            setGsiDebug(debug);
+            setGsiNickname(
+              status.nickname ||
+                status.observed_player?.nickname ||
+                getGsiNicknameFromState(nextState)
+            );
           }
-        })
+        )
         .catch(() => {
           setGsiConnected(false);
         });
@@ -566,7 +918,7 @@ function MatchControl() {
     return () => {
       window.clearInterval(intervalId);
     };
-  }, [gsiNickname]);
+  }, []);
 
   useEffect(() => {
     if (matchStatus !== "live") {
@@ -606,15 +958,31 @@ function MatchControl() {
     matchStatus
   )} · Победитель: ${winnerPrediction || "—"}`;
 
-  const updateBackendScore = async (nextScoreA: number, nextScoreB: number) => {
-    setScoreA(nextScoreA);
-    setScoreB(nextScoreB);
+  const updateDotaResultField = <K extends keyof DotaResultDraft>(
+    field: K,
+    value: DotaResultDraft[K]
+  ) => {
+    setDotaResultState("idle");
+    setDotaResultError("");
+    setDotaResultForm((current) => ({
+      ...current,
+      [field]: value,
+    }));
+  };
 
-    try {
-      await updateScoreRequest(apiMatchId, nextScoreA, nextScoreB);
-      setBackendMessage("Счёт сохранён на сервере");
-    } catch {
-      setBackendMessage("Счёт изменён на странице, но не сохранился на сервере");
+  const updateMapScore = (team: "home" | "away", value: string) => {
+    const parsedValue = Number(value);
+    const safeValue = Number.isFinite(parsedValue)
+      ? Math.max(0, Math.floor(parsedValue))
+      : 0;
+
+    setDotaResultState("idle");
+    setDotaResultError("");
+
+    if (team === "home") {
+      setScoreA(safeValue);
+    } else {
+      setScoreB(safeValue);
     }
   };
 
@@ -731,6 +1099,66 @@ function MatchControl() {
     }
   };
 
+  const handleApplyDotaResult = async () => {
+    const parsedDuration = parseDurationField(
+      dotaResultForm.duration,
+      "Длительность"
+    );
+    const parsedHomeKills = parseIntegerField(
+      dotaResultForm.homeKills,
+      `Убийства ${homeTeam}`
+    );
+    const parsedAwayKills = parseIntegerField(
+      dotaResultForm.awayKills,
+      `Убийства ${awayTeam}`
+    );
+    const validationError =
+      parsedDuration.error || parsedHomeKills.error || parsedAwayKills.error;
+
+    if (validationError) {
+      setDotaResultState("failed");
+      setDotaResultError(validationError);
+      return;
+    }
+
+    if (scoreA === scoreB) {
+      setDotaResultState("failed");
+      setDotaResultError(
+        "Чтобы применить результат, количество выигранных карт должно отличаться."
+      );
+      return;
+    }
+
+    const winnerName = scoreA > scoreB ? homeTeam : awayTeam;
+
+    setDotaResultState("saving");
+    setDotaResultError("");
+    setIsSavingMatchState(true);
+
+    try {
+      const updatedMatch = await applyDotaResultRequest(apiMatchId, {
+        home_score: scoreA,
+        away_score: scoreB,
+        home_kills: parsedHomeKills.value,
+        away_kills: parsedAwayKills.value,
+        duration: parsedDuration.seconds,
+      });
+
+      applyMatchState(updatedMatch);
+      setDotaResultState("saved");
+      setBackendMessage(`Dota result сохранён. Победитель: ${winnerName}`);
+    } catch (error) {
+      setDotaResultState("failed");
+      setDotaResultError(
+        error instanceof Error
+          ? `Не удалось сохранить Dota result: ${error.message}`
+          : "Не удалось сохранить Dota result."
+      );
+    } finally {
+      setIsSavingMatchState(false);
+    }
+  };
+
   const handleStatusChange = (nextStatus: MatchStatus) => {
     if (nextStatus === matchStatus) {
       return;
@@ -755,6 +1183,17 @@ function MatchControl() {
   };
 
   const handleSave = async () => {
+    const parsedWaitingTimer = parseDurationField(
+      waitingTimerInput,
+      "Таймер waiting screen"
+    );
+
+    if (parsedWaitingTimer.error) {
+      setHudSaveState("failed");
+      setSavedMessage(parsedWaitingTimer.error);
+      return;
+    }
+
     const safeSelectedPlayerId = selectedPlayerExists
       ? selectedPlayerId
       : players[0]?.id || selectedPlayerId;
@@ -762,6 +1201,10 @@ function MatchControl() {
     const nextSettings: HudOverlaySettings = {
       homeCameraUrl,
       awayCameraUrl,
+      playerCameraUrls,
+      casterCameraUrl,
+      waitingStageLabel,
+      waitingTimerSeconds: parsedWaitingTimer.seconds,
       theme: hudTheme,
       selectedPlayerId: safeSelectedPlayerId,
       selectedStatsMode,
@@ -800,6 +1243,10 @@ function MatchControl() {
 
     setHomeCameraUrl(nextSettings.homeCameraUrl);
     setAwayCameraUrl(nextSettings.awayCameraUrl);
+    setPlayerCameraUrls(nextSettings.playerCameraUrls);
+    setCasterCameraUrl(nextSettings.casterCameraUrl);
+    setWaitingStageLabel(nextSettings.waitingStageLabel);
+    setWaitingTimerInput(formatDurationInput(nextSettings.waitingTimerSeconds));
     setHudTheme(nextSettings.theme);
     setSelectedPlayerId(nextSettings.selectedPlayerId);
     setSelectedStatsMode(nextSettings.selectedStatsMode);
@@ -839,6 +1286,14 @@ function MatchControl() {
       : 0;
 
     updatePlayerField(playerId, field, safeValue);
+  };
+
+  const updatePlayerCameraUrl = (playerId: string, cameraUrl: string) => {
+    setPlayerCameraUrls((currentUrls) => ({
+      ...currentUrls,
+      [playerId]: cameraUrl,
+    }));
+    markHudUnsaved();
   };
 
   const handleAddPlayer = (team: PlayerTeam = "home") => {
@@ -993,9 +1448,13 @@ function MatchControl() {
           : savedPlayers[0]?.id || ""
       );
       setStatsSaveState("saved");
-    } catch {
+    } catch (error) {
       setStatsSaveState("failed");
-      setStatsError("Не удалось сохранить статистику.");
+      setStatsError(
+        error instanceof Error
+          ? `Не удалось сохранить статистику: ${error.message}`
+          : "Не удалось сохранить статистику."
+      );
     }
   };
 
@@ -1147,6 +1606,30 @@ function MatchControl() {
       : statsSaveState === "failed"
         ? "Ошибка сохранения"
         : "Сохранено";
+  const dotaResultStatusLabel =
+    dotaResultState === "saving"
+      ? "Сохранение..."
+      : dotaResultState === "failed"
+        ? "Ошибка"
+        : dotaResultState === "saved"
+          ? "Сохранено"
+          : "Готов";
+  const dotaWinnerLabel = winnerPrediction || "Не определён";
+  const observedHeroName = normalizeGsiHeroName(
+    gsiObservedPlayer?.hero_name || (gsiState?.hero as GsiHero | undefined)?.name
+  );
+  const observedTeamName =
+    gsiObservedPlayer?.team || (gsiState?.player as GsiPlayer | undefined)?.team || "team unknown";
+  const observedSlot =
+    gsiObservedPlayer?.player_slot ?? getGsiObservedSlot(gsiState);
+  const gsiDebugOutgoing = gsiDebug?.outgoing_payload;
+  const gsiDebugState = gsiDebug?.current_state ?? gsiDebugOutgoing?.state;
+  const gsiDebugObserved =
+    gsiDebugOutgoing?.observed_player ?? gsiObservedPlayer ?? undefined;
+  const gsiDebugTopPlayer = gsiDebugState?.top_level_player;
+  const gsiDebugTopHero = gsiDebugState?.top_level_hero;
+  const gsiDebugPlayers = gsiDebugState?.allplayers ?? [];
+  const gsiDebugLastUpdate = formatGsiDebugTime(gsiDebug?.seconds_since_update);
 
   return (
     <main className="match-control-page">
@@ -1195,54 +1678,103 @@ function MatchControl() {
         </p>
       )}
 
-      <section className="score-board">
-        <div className="score-team score-team-a">
+      <section className="score-board dota-score-board">
+        <div className="score-team score-team-a dota-score-team">
           <h2>{homeTeam}</h2>
 
-          <div className="score-actions">
-            <button
-              type="button"
-              onClick={() => updateBackendScore(scoreA + 1, scoreB)}
-            >
-              +1
-            </button>
+          <div className="dota-team-metrics">
+            <label>
+              <span>Выиграно карт</span>
+              <input
+                type="number"
+                min="0"
+                value={scoreA}
+                onChange={(event) =>
+                  updateMapScore("home", event.target.value)
+                }
+              />
+            </label>
 
-            <button
-              type="button"
-              onClick={() =>
-                updateBackendScore(Math.max(0, scoreA - 1), scoreB)
-              }
-            >
-              -1
-            </button>
+            <label>
+              <span>Убийства</span>
+              <input
+                type="number"
+                min="0"
+                value={dotaResultForm.homeKills}
+                onChange={(event) =>
+                  updateDotaResultField("homeKills", event.target.value)
+                }
+              />
+            </label>
           </div>
         </div>
 
-        <div className="main-score" aria-label={`Счёт ${scoreA} : ${scoreB}`}>
-          <span className="main-score-home">{scoreA}</span>
-          <span className="main-score-divider">:</span>
-          <span className="main-score-away">{scoreB}</span>
+        <div className="dota-match-summary">
+          <span className="dota-match-summary-label">Время матча</span>
+          <input
+            className="dota-duration-input"
+            value={dotaResultForm.duration}
+            onChange={(event) =>
+              updateDotaResultField("duration", event.target.value)
+            }
+            placeholder="38:42"
+          />
+
+          <div className="main-score" aria-label={`Карты ${scoreA} : ${scoreB}`}>
+            <span className="main-score-home">{scoreA}</span>
+            <span className="main-score-divider">:</span>
+            <span className="main-score-away">{scoreB}</span>
+          </div>
+
+          <small>Победитель: {dotaWinnerLabel}</small>
+
+          <span
+            className={`dota-result-status dota-result-status-${dotaResultState}`}
+          >
+            {dotaResultStatusLabel}
+          </span>
+
+          {dotaResultError && (
+            <p className="dota-result-error">{dotaResultError}</p>
+          )}
+
+          <button
+            type="button"
+            className="dota-result-save"
+            onClick={handleApplyDotaResult}
+            disabled={dotaResultState === "saving" || isSavingMatchState}
+          >
+            Применить результат
+          </button>
         </div>
 
-        <div className="score-team score-team-b">
+        <div className="score-team score-team-b dota-score-team">
           <h2>{awayTeam}</h2>
 
-          <div className="score-actions">
-            <button
-              type="button"
-              onClick={() => updateBackendScore(scoreA, scoreB + 1)}
-            >
-              +1
-            </button>
+          <div className="dota-team-metrics">
+            <label>
+              <span>Выиграно карт</span>
+              <input
+                type="number"
+                min="0"
+                value={scoreB}
+                onChange={(event) =>
+                  updateMapScore("away", event.target.value)
+                }
+              />
+            </label>
 
-            <button
-              type="button"
-              onClick={() =>
-                updateBackendScore(scoreA, Math.max(0, scoreB - 1))
-              }
-            >
-              -1
-            </button>
+            <label>
+              <span>Убийства</span>
+              <input
+                type="number"
+                min="0"
+                value={dotaResultForm.awayKills}
+                onChange={(event) =>
+                  updateDotaResultField("awayKills", event.target.value)
+                }
+              />
+            </label>
           </div>
         </div>
       </section>
@@ -1476,6 +2008,79 @@ function MatchControl() {
               </select>
             </label>
 
+            <div className="overlay-screen-list">
+              <span>Дополнительные overlay screens</span>
+
+              {tournamentId ? (
+                <div className="overlay-screen-actions">
+                  <button
+                    type="button"
+                    className="overlay-screen-button"
+                    onClick={() =>
+                      copyToClipboard(
+                        tournamentBracketOverlayUrl,
+                        "Bracket overlay URL copied"
+                      )
+                    }
+                  >
+                    Copy Bracket
+                  </button>
+
+                  <button
+                    type="button"
+                    className="overlay-screen-button"
+                    onClick={() => openExternalPath(tournamentBracketOverlayPath)}
+                  >
+                    Open Bracket
+                  </button>
+
+                  <button
+                    type="button"
+                    className="overlay-screen-button"
+                    onClick={() =>
+                      copyToClipboard(
+                        tournamentScheduleOverlayUrl,
+                        "Schedule overlay URL copied"
+                      )
+                    }
+                  >
+                    Copy Schedule
+                  </button>
+
+                  <button
+                    type="button"
+                    className="overlay-screen-button"
+                    onClick={() => openExternalPath(tournamentScheduleOverlayPath)}
+                  >
+                    Open Schedule
+                  </button>
+
+                  <button
+                    type="button"
+                    className="overlay-screen-button"
+                    onClick={() =>
+                      copyToClipboard(
+                        tournamentStandingsOverlayUrl,
+                        "Standings overlay URL copied"
+                      )
+                    }
+                  >
+                    Copy Standings
+                  </button>
+
+                  <button
+                    type="button"
+                    className="overlay-screen-button"
+                    onClick={() => openExternalPath(tournamentStandingsOverlayPath)}
+                  >
+                    Open Standings
+                  </button>
+                </div>
+              ) : (
+                <p>Турнирные оверлеи доступны для матчей внутри турнира.</p>
+              )}
+            </div>
+
             <label>
               <span>Игрок для player card</span>
               <select
@@ -1526,6 +2131,55 @@ function MatchControl() {
           </div>
         </div>
 
+        <div className="hud-section hud-compact-card">
+          <div className="hud-subsection-header">
+            <div>
+              <h4>Caster / Waiting screens</h4>
+              <p>
+                Настройки для большого camera feed и заставки перед матчем в OBS.
+              </p>
+            </div>
+          </div>
+
+          <div className="hud-broadcast-grid">
+            <label>
+              <span>Caster camera URL</span>
+              <input
+                value={casterCameraUrl}
+                onChange={(event) => {
+                  setCasterCameraUrl(event.target.value);
+                  markHudUnsaved();
+                }}
+                placeholder="DuoNinja / OBS NDI browser URL"
+              />
+            </label>
+
+            <label>
+              <span>Waiting stage</span>
+              <input
+                value={waitingStageLabel}
+                onChange={(event) => {
+                  setWaitingStageLabel(event.target.value);
+                  markHudUnsaved();
+                }}
+                placeholder="Final, Semi final, Group A"
+              />
+            </label>
+
+            <label>
+              <span>Waiting timer</span>
+              <input
+                value={waitingTimerInput}
+                onChange={(event) => {
+                  setWaitingTimerInput(event.target.value);
+                  markHudUnsaved();
+                }}
+                placeholder="10:00 или пусто = матчевый таймер"
+              />
+            </label>
+          </div>
+        </div>
+
         <div className="hud-section">
           <div className="hud-subsection-header">
             <h4>Webcams</h4>
@@ -1543,83 +2197,40 @@ function MatchControl() {
             <span>Показывать webcam blocks в HUD</span>
           </label>
 
-          <div className="hud-settings-grid hud-settings-grid-two">
-            <label>
-              <span>URL камеры Radiant</span>
-              <input
-                value={homeCameraUrl}
-                onChange={(event) => {
-                  setHomeCameraUrl(event.target.value);
-                  markHudUnsaved();
-                }}
-                placeholder="https://... или /mock-player-1.mp4"
-              />
-            </label>
-
-            <label>
-              <span>URL камеры Dire</span>
-              <input
-                value={awayCameraUrl}
-                onChange={(event) => {
-                  setAwayCameraUrl(event.target.value);
-                  markHudUnsaved();
-                }}
-                placeholder="https://... или /mock-player-2.mp4"
-              />
-            </label>
-          </div>
-
           <div className="hud-compact-card">
             <div className="hud-subsection-header">
               <div>
-                <h4>Player camera links</h4>
-                <p>Отправьте эти ссылки игрокам, чтобы они подключили вебку к HUD.</p>
+                <h4>DuoNinja camera receiver</h4>
+                <p>
+                  Вставьте URL вебки напротив игрока. HUD покажет видео выбранного
+                  игрока без отдельной страницы подключения.
+                </p>
               </div>
             </div>
 
-            <div className="hud-link-list">
-              <div className="hud-link-row">
-                <label>
-                  <span>Radiant camera</span>
-                  <input value={radiantCameraUrl} readOnly />
-                </label>
-                <button
-                  type="button"
-                  className="hud-secondary-button"
-                  onClick={() => copyToClipboard(radiantCameraUrl, "Radiant camera URL copied")}
-                >
-                  Copy
-                </button>
-                <button
-                  type="button"
-                  className="hud-secondary-button"
-                  onClick={() => openExternalPath(radiantCameraPath)}
-                >
-                  Open
-                </button>
+            {players.length === 0 ? (
+              <p className="hud-camera-empty">
+                Добавьте игроков выше, чтобы назначить URL вебки каждому игроку.
+              </p>
+            ) : (
+              <div className="hud-camera-receiver-list">
+                {players.map((player) => (
+                  <label key={player.id} className="hud-camera-receiver-row">
+                    <span>
+                      {getTeamLabel(player, homeTeam, awayTeam)} /{" "}
+                      {player.player_name || "Новый игрок"}
+                    </span>
+                    <input
+                      value={playerCameraUrls[player.id] ?? ""}
+                      onChange={(event) =>
+                        updatePlayerCameraUrl(player.id, event.target.value)
+                      }
+                      placeholder="DuoNinja video URL"
+                    />
+                  </label>
+                ))}
               </div>
-
-              <div className="hud-link-row">
-                <label>
-                  <span>Dire camera</span>
-                  <input value={direCameraUrl} readOnly />
-                </label>
-                <button
-                  type="button"
-                  className="hud-secondary-button"
-                  onClick={() => copyToClipboard(direCameraUrl, "Dire camera URL copied")}
-                >
-                  Copy
-                </button>
-                <button
-                  type="button"
-                  className="hud-secondary-button"
-                  onClick={() => openExternalPath(direCameraPath)}
-                >
-                  Open
-                </button>
-              </div>
-            </div>
+            )}
           </div>
         </div>
 
@@ -1707,6 +2318,70 @@ function MatchControl() {
           <span className={`gsi-status-dot ${gsiConnected ? "gsi-connected" : "gsi-disconnected"}`} />
           <strong>{gsiConnected ? "Connected" : "Disconnected"}</strong>
           {gsiNickname && <span className="gsi-nickname-label">Player: <strong>{gsiNickname}</strong></span>}
+          <span className="gsi-nickname-label">
+            Hero: <strong>{observedHeroName}</strong>
+          </span>
+          <span className="gsi-nickname-label">
+            Team: <strong>{observedTeamName}</strong>
+          </span>
+          {observedSlot !== null && observedSlot !== undefined && (
+            <span className="gsi-nickname-label">
+              Slot: <strong>{observedSlot}</strong>
+            </span>
+          )}
+        </div>
+
+        <div className="gsi-debug-panel">
+          <div className="gsi-debug-header">
+            <span>GSI debug</span>
+            <a href={gsiDebugUrl} target="_blank" rel="noreferrer">
+              Open JSON
+            </a>
+          </div>
+
+          <div className="gsi-debug-grid">
+            <div>
+              <span>Sent to site</span>
+              <strong>{gsiDebugObserved?.nickname || gsiNickname || "-"}</strong>
+              <small>
+                {normalizeGsiHeroName(gsiDebugObserved?.hero_name || (gsiState?.hero as GsiHero | undefined)?.name)} /{" "}
+                {gsiDebugObserved?.team || "team unknown"} / slot{" "}
+                {gsiDebugObserved?.player_slot ?? observedSlot ?? "-"}
+              </small>
+            </div>
+
+            <div>
+              <span>Dota top-level player</span>
+              <strong>{gsiDebugTopPlayer?.name || "-"}</strong>
+              <small>
+                {gsiDebugTopPlayer?.team || gsiDebugTopPlayer?.team_name || "team unknown"} / slot{" "}
+                {gsiDebugTopPlayer?.player_slot ?? gsiDebugTopPlayer?.slot ?? "-"}
+              </small>
+            </div>
+
+            <div>
+              <span>Dota top-level hero</span>
+              <strong>{normalizeGsiHeroName(gsiDebugTopHero?.name)}</strong>
+              <small>
+                id {gsiDebugTopHero?.id ?? "-"} / last update {gsiDebugLastUpdate}
+              </small>
+            </div>
+          </div>
+
+          <div className="gsi-debug-players">
+            <span>Allplayers diagnostic ({gsiDebugPlayers.length})</span>
+            <div>
+              {gsiDebugPlayers.slice(0, 10).map((player) => (
+                <code key={`${player.key}-${player.name}-${player.hero_name}`}>
+                  {player.key}: {player.name || "-"} /{" "}
+                  {normalizeGsiHeroName(player.hero_name || undefined)}
+                </code>
+              ))}
+              {gsiDebugPlayers.length === 0 && (
+                <code>Dota observer GSI usually sends top-level hero/player only</code>
+              )}
+            </div>
+          </div>
         </div>
       </section>
 

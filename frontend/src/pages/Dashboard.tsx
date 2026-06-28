@@ -19,6 +19,8 @@ type TournamentFormState = {
   teamsText: string;
 };
 
+type TournamentStatusFilter = "all" | "draft" | "active";
+
 const DEFAULT_FORM_STATE: TournamentFormState = {
   title: "",
   sport: "football",
@@ -57,6 +59,8 @@ function Dashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] =
+    useState<TournamentStatusFilter>("all");
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [formState, setFormState] =
@@ -75,17 +79,19 @@ function Dashboard() {
   const visibleTournaments = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
 
-    if (!normalizedQuery) {
-      return tournaments;
-    }
+    return tournaments.filter((tournament) => {
+      const matchesStatus =
+        statusFilter === "all" || tournament.status === statusFilter;
+      const matchesSearch =
+        !normalizedQuery ||
+        [tournament.title, tournament.sport, tournament.season, tournament.stage]
+          .join(" ")
+          .toLowerCase()
+          .includes(normalizedQuery);
 
-    return tournaments.filter((tournament) =>
-      [tournament.title, tournament.sport, tournament.season, tournament.stage]
-        .join(" ")
-        .toLowerCase()
-        .includes(normalizedQuery)
-    );
-  }, [searchQuery, tournaments]);
+      return matchesStatus && matchesSearch;
+    });
+  }, [searchQuery, statusFilter, tournaments]);
 
   async function loadTournaments() {
     try {
@@ -215,15 +221,27 @@ function Dashboard() {
           </div>
 
           <div className="dashboard-filters">
-            <button type="button" className="filter-button active">
+            <button
+              type="button"
+              className={`filter-button ${statusFilter === "all" ? "active" : ""}`}
+              onClick={() => setStatusFilter("all")}
+            >
               Все
             </button>
 
-            <button type="button" className="filter-button">
+            <button
+              type="button"
+              className={`filter-button ${statusFilter === "draft" ? "active" : ""}`}
+              onClick={() => setStatusFilter("draft")}
+            >
               Draft
             </button>
 
-            <button type="button" className="filter-button">
+            <button
+              type="button"
+              className={`filter-button ${statusFilter === "active" ? "active" : ""}`}
+              onClick={() => setStatusFilter("active")}
+            >
               Active
             </button>
 

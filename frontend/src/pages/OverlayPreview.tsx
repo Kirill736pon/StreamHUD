@@ -2,9 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
   getOverlayRequest,
+  getGsiStateRequest,
   getGsiStatusRequest,
   type BackendMatch,
   type BackendPlayerStats,
+  type GsiHero,
+  type GsiSpectatorHeroTeams,
+  type GsiSpectatorPlayerTeams,
+  type GsiPlayer,
+  type GsiObservedPlayer,
+  type GsiState,
   type GsiStatus,
   type HudMode,
   type HudStatsMode,
@@ -18,6 +25,10 @@ import "./OverlayPreview.css";
 type HudOverlaySettings = {
   homeCameraUrl: string;
   awayCameraUrl: string;
+  playerCameraUrls: Record<string, string>;
+  casterCameraUrl: string;
+  waitingStageLabel: string;
+  waitingTimerSeconds: number | null;
   theme: HudTheme;
   selectedPlayerId: string;
   selectedStatsMode: HudStatsMode;
@@ -40,9 +51,20 @@ type HudPlayer = {
   cameraUrl?: string;
 };
 
+type GsiUpdatePayload = {
+  nickname: string | null;
+  connected: boolean;
+  observed_player?: GsiObservedPlayer;
+  state?: GsiState;
+};
+
 const DEFAULT_SETTINGS: HudOverlaySettings = {
   homeCameraUrl: "",
   awayCameraUrl: "",
+  playerCameraUrls: {},
+  casterCameraUrl: "",
+  waitingStageLabel: "",
+  waitingTimerSeconds: null,
   theme: "red",
   selectedPlayerId: "radiant-1",
   selectedStatsMode: "full",
@@ -73,6 +95,11 @@ function overlayConfigToSettings(
   return {
     homeCameraUrl: config.home_camera_url ?? fallback.homeCameraUrl,
     awayCameraUrl: config.away_camera_url ?? fallback.awayCameraUrl,
+    playerCameraUrls: config.player_camera_urls ?? fallback.playerCameraUrls,
+    casterCameraUrl: config.caster_camera_url ?? fallback.casterCameraUrl,
+    waitingStageLabel: config.waiting_stage_label ?? fallback.waitingStageLabel,
+    waitingTimerSeconds:
+      config.waiting_timer_seconds ?? fallback.waitingTimerSeconds,
     theme: config.theme ?? fallback.theme,
     selectedPlayerId: config.selected_player_id ?? fallback.selectedPlayerId,
     selectedStatsMode: config.selected_stats_mode ?? fallback.selectedStatsMode,
@@ -181,6 +208,220 @@ function getStatusLabel(status: string) {
   if (status === "paused") return "PAUSED";
   if (status === "finished") return "FINAL";
   return "SCHEDULED";
+}
+
+function normalizeGsiHeroName(heroName?: string) {
+  if (!heroName) return "Неизвестно";
+
+  return heroName
+    .replace(/^npc_dota_hero_/, "")
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function normalizeHeroToken(value?: string | number | null) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/^npc_dota_hero_/, "")
+    .replace(/_/g, " ");
+}
+
+function normalizeGsiTeam(value?: string | null) {
+  const token = normalizeToken(value);
+
+  if (token.includes("radiant") || token === "home" || token === "2") {
+    return "radiant";
+  }
+  if (token.includes("dire") || token === "away" || token === "3") {
+    return "dire";
+  }
+
+  return token;
+}
+
+function parseGsiPlayerSlotKey(slotKey: string) {
+  const match = slotKey.match(/\d+/);
+  return match ? Number(match[0]) : null;
+}
+
+function isSpectatorHeroStructure(hero?: GsiHero | GsiSpectatorHeroTeams): boolean {
+  if (!hero || typeof hero !== "object") return false;
+  return "team2" in hero || "team3" in hero;
+}
+
+function findSelectedSpectatorPlayer(state?: GsiState | null): GsiPlayer | null {
+  if (!state) return null;
+
+  const hero = state.hero;
+  if (!isSpectatorHeroStructure(hero)) return null;
+
+  const teams = ["team2", "team3"] as const;
+  const playerNode = state.player ?? {};
+
+  for (const team of teams) {
+    const teamHeroes = (hero as GsiSpectatorHeroTeams)[team];
+    if (!teamHeroes || typeof teamHeroes !== "object") continue;
+
+    for (const [slotKey, slotHero] of Object.entries(teamHeroes)) {
+      if (!slotHero || typeof slotHero !== "object") continue;
+
+      if (slotHero.selected_unit === true) {
+        // Grab player info at the same team/slot coordinates.
+        const teamPlayers = (playerNode as GsiSpectatorPlayerTeams)[team];
+        const slotPlayer =
+          teamPlayers && typeof teamPlayers === "object"
+            ? (teamPlayers[slotKey] ?? {})
+            : {};
+
+        const teamLabel = normalizeGsiTeam(team);
+        const slotNumber = parseGsiPlayerSlotKey(slotKey);
+
+        return {
+          name: slotPlayer.name ?? undefined,
+          steamid: slotPlayer.steamid ?? undefined,
+          accountid: slotPlayer.accountid ?? undefined,
+          team: teamLabel,
+          team_name: teamLabel,
+          player_slot: slotNumber ?? undefined,
+          slot: slotNumber ?? undefined,
+          hero_id: slotHero.id ?? undefined,
+          hero_name: slotHero.name ?? undefined,
+          kills: slotPlayer.kills ?? undefined,
+          deaths: slotPlayer.deaths ?? undefined,
+          assists: slotPlayer.assists ?? undefined,
+          net_worth: slotPlayer.net_worth ?? slotPlayer.gold ?? undefined,
+          last_hits: slotPlayer.last_hits ?? undefined,
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+function getObservedGsiPlayer(state?: GsiState | null) {
+  // Spectator mode: find the selected_unit player in team-based structure.
+  const selected = findSelectedSpectatorPlayer(state);
+  if (selected) return selected;
+
+  // Player mode or fallback: flat allplayers structure.
+  const players = Object.entries(state?.allplayers ?? {});
+  const flatHero = isSpectatorHeroStructure(state?.hero) ? undefined : state?.hero as GsiHero | undefined;
+  const currentHeroName = normalizeHeroToken(flatHero?.name);
+  const currentHeroId = flatHero?.id;
+  const flatPlayer = state?.player as GsiPlayer | undefined;
+  const currentSlot = flatPlayer?.player_slot ?? flatPlayer?.slot ?? null;
+
+  if (players.length === 0) {
+    return flatPlayer ?? null;
+  }
+
+  const byHero = players.find(([, player]) => {
+    const playerHeroName = normalizeHeroToken(player.hero_name);
+    const heroMatches =
+      Boolean(currentHeroName && playerHeroName === currentHeroName) ||
+      Boolean(currentHeroId && player.hero_id === currentHeroId);
+
+    return heroMatches;
+  });
+
+  if (byHero) return byHero[1];
+
+  const bySlot = players.find(([slotKey, player]) => {
+    const slot = player.player_slot ?? player.slot;
+    const slotKeyNumber = parseGsiPlayerSlotKey(slotKey);
+    return (
+      slot === currentSlot ||
+      slotKeyNumber === currentSlot ||
+      normalizeToken(slotKey) === normalizeToken(currentSlot)
+    );
+  });
+
+  if (bySlot) return bySlot[1];
+
+  return flatPlayer ?? null;
+}
+
+function getGsiNicknameFromState(state?: GsiState | null) {
+  return getObservedGsiPlayer(state)?.name || null;
+}
+
+function getGsiTeamLabel(state?: GsiState | null) {
+  const observedPlayer = getObservedGsiPlayer(state);
+  const team = normalizeGsiTeam(observedPlayer?.team || observedPlayer?.team_name);
+
+  if (team === "radiant") return "Radiant";
+  if (team === "dire") return "Dire";
+
+  return "Observed player";
+}
+
+function normalizeToken(value?: string | number | null) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase();
+}
+
+function getGsiObservedSlot(state?: GsiState | null) {
+  const observedPlayer = getObservedGsiPlayer(state);
+  return observedPlayer?.player_slot ?? observedPlayer?.slot ?? null;
+}
+
+function matchesObservedPlayer(
+  player: BackendPlayerStats,
+  state?: GsiState | null
+) {
+  const gsiPlayer = getObservedGsiPlayer(state);
+  const gsiHero = state?.hero;
+
+  if (!gsiPlayer && !gsiHero) {
+    return false;
+  }
+
+  const playerName = normalizeToken(player.player_name);
+  const gsiName = normalizeToken(gsiPlayer?.name);
+  const gsiSteamId = normalizeToken(gsiPlayer?.steamid);
+  const gsiAccountId = normalizeToken(gsiPlayer?.accountid);
+  const playerHero = normalizeHeroToken(player.hero_name);
+  const gsiHeroName = normalizeHeroToken((gsiHero as GsiHero | undefined)?.name || gsiPlayer?.hero_name);
+  const playerTeam = normalizeGsiTeam(player.team);
+  const gsiTeam = normalizeGsiTeam(gsiPlayer?.team || gsiPlayer?.team_name);
+  const gsiSlot = getGsiObservedSlot(state);
+
+  if (playerHero && gsiHeroName && playerHero === gsiHeroName) {
+    return !gsiTeam || !playerTeam || playerTeam === gsiTeam;
+  }
+
+  if (gsiSteamId && playerName === gsiSteamId) return true;
+  if (gsiAccountId && playerName === gsiAccountId) return true;
+  if (gsiName && playerName === gsiName) return true;
+  if (gsiSlot !== null && player.player_slot === gsiSlot) return true;
+
+  return false;
+}
+
+function findObservedBackendPlayer(
+  players: BackendPlayerStats[],
+  state?: GsiState | null
+) {
+  return players.find((player) => matchesObservedPlayer(player, state)) ?? null;
+}
+
+function applyGsiMapToMatch(match: BackendMatch, state?: GsiState | null) {
+  if (!state?.map) return match;
+
+  return {
+    ...match,
+    home_score: state.map.radiant_score ?? match.home_score,
+    away_score: state.map.dire_score ?? match.away_score,
+    timer_seconds: Math.max(0, state.map.clock_time ?? match.timer_seconds),
+    status:
+      state.map.game_state === "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS"
+        ? "live"
+        : match.status,
+  };
 }
 
 function mapStatsToHudPlayer(
@@ -365,10 +606,16 @@ function createHudPlayers(
   }
 
   const homeStats = stats.filter(
-    (player) => player.team === "home" || player.team === match.home_team
+    (player) =>
+      player.team === "home" ||
+      player.team === "radiant" ||
+      player.team === match.home_team
   );
   const awayStats = stats.filter(
-    (player) => player.team === "away" || player.team === match.away_team
+    (player) =>
+      player.team === "away" ||
+      player.team === "dire" ||
+      player.team === match.away_team
   );
 
   const radiantPlayers =
@@ -377,7 +624,8 @@ function createHudPlayers(
           mapStatsToHudPlayer(
             player,
             match.home_team,
-            index === 0 ? settings.homeCameraUrl : undefined
+            settings.playerCameraUrls[player.id] ||
+              (index === 0 ? settings.homeCameraUrl : undefined)
           )
         )
       : [];
@@ -388,7 +636,8 @@ function createHudPlayers(
           mapStatsToHudPlayer(
             player,
             match.away_team,
-            index === 0 ? settings.awayCameraUrl : undefined
+            settings.playerCameraUrls[player.id] ||
+              (index === 0 ? settings.awayCameraUrl : undefined)
           )
         )
       : [];
@@ -396,55 +645,76 @@ function createHudPlayers(
   return { radiantPlayers, direPlayers };
 }
 
-function CameraFrame({
-  cameraUrl,
-  label,
+function PreloadedCameraPool({
+  urls,
+  activeUrl,
   disabled,
+  placeholderTitle = "Player cam",
+  emptyLabel = "КАМЕРА ВЫКЛЮЧЕНА",
+  hiddenLabel = "КАМЕРА СКРЫТА",
 }: {
-  cameraUrl?: string;
-  label: string;
+  urls: string[];
+  activeUrl?: string;
   disabled?: boolean;
+  placeholderTitle?: string;
+  emptyLabel?: string;
+  hiddenLabel?: string;
 }) {
   if (disabled) {
     return (
       <div className="hud-camera-placeholder">
-        <span>{label}</span>
-        <strong>КАМЕРА СКРЫТА</strong>
+        <span>{placeholderTitle}</span>
+        <strong>{hiddenLabel}</strong>
       </div>
     );
   }
 
-  if (!cameraUrl) {
+  if (urls.length === 0) {
     return (
       <div className="hud-camera-placeholder">
-        <span>{label}</span>
-        <strong>КАМЕРА ВЫКЛЮЧЕНА</strong>
+        <span>{placeholderTitle}</span>
+        <strong>{emptyLabel}</strong>
       </div>
     );
   }
 
-  const isVideoFile = /\.(mp4|webm|ogg)(\?.*)?$/i.test(cameraUrl);
-
-  if (isVideoFile) {
-    return (
-      <video
-        className="hud-camera"
-        src={cameraUrl}
-        autoPlay
-        muted
-        loop
-        playsInline
-      />
-    );
-  }
+  // Include activeUrl even if it's not in the preloaded list (fallback for new URLs)
+  const allUrls = activeUrl && !urls.includes(activeUrl)
+    ? [...urls, activeUrl]
+    : urls;
 
   return (
-    <iframe
-      className="hud-camera"
-      src={cameraUrl}
-      title={`Камера ${label}`}
-      allow="camera; microphone; autoplay; fullscreen"
-    />
+    <div className="hud-camera-pool">
+      {allUrls.map((url) => {
+        const isActive = url === activeUrl;
+        const isVideoFile = /\.(mp4|webm|ogg)(\?.*)?$/i.test(url);
+
+        return (
+          <div
+            key={url}
+            className={`hud-camera-pool-layer ${isActive ? "hud-camera-pool-layer--active" : "hud-camera-pool-layer--hidden"}`}
+          >
+            {isVideoFile ? (
+              <video
+                className="hud-camera"
+                src={url}
+                autoPlay
+                muted
+                loop
+                playsInline
+              />
+            ) : (
+              <iframe
+                className="hud-camera"
+                src={url}
+                title={`Камера ${url}`}
+                allow="camera; microphone; autoplay; fullscreen"
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -463,6 +733,7 @@ function OverlayPreview() {
   const [errorMessage, setErrorMessage] = useState("");
   const [gsiNickname, setGsiNickname] = useState<string | null>(null);
   const [gsiConnected, setGsiConnected] = useState(false);
+  const [gsiState, setGsiState] = useState<GsiState | null>(null);
 
   // Initial load
   useEffect(() => {
@@ -508,13 +779,47 @@ function OverlayPreview() {
     subscribe(matchChannel);
     subscribe(gsiChannel);
 
-    // Initial GSI status check
-    getGsiStatusRequest()
-      .then((status: GsiStatus) => {
-        setGsiConnected(status.connected);
-        if (status.nickname) {
-          setGsiNickname(status.nickname);
-        }
+    const applyGsiUpdate = (payload: GsiUpdatePayload) => {
+      const nextState = payload.state ?? null;
+      const nextNickname =
+        payload.nickname ||
+        payload.observed_player?.nickname ||
+        getGsiNicknameFromState(nextState);
+
+      setGsiConnected(payload.connected);
+      setGsiNickname(nextNickname);
+
+      console.info("[StreamHUD GSI][Overlay] payload received", {
+        connected: payload.connected,
+        nickname: nextNickname,
+        observedPlayer: payload.observed_player,
+        topLevelPlayer: nextState?.player,
+        topLevelHero: nextState?.hero,
+        allplayersCount: Object.keys(nextState?.allplayers ?? {}).length,
+      });
+
+      if (nextState) {
+        setGsiState(nextState);
+        setOverlayData((current) => {
+          if (!current) return current;
+
+          return {
+            ...current,
+            match: applyGsiMapToMatch(current.match, nextState),
+          };
+        });
+      }
+    };
+
+    // Initial GSI state check for OBS pages opened after Dota is already running.
+    Promise.all([getGsiStatusRequest(), getGsiStateRequest()])
+      .then(([status, state]: [GsiStatus, GsiState]) => {
+        applyGsiUpdate({
+          connected: status.connected,
+          nickname: status.nickname,
+          observed_player: status.observed_player,
+          state,
+        });
       })
       .catch(() => {
         setGsiConnected(false);
@@ -567,9 +872,7 @@ function OverlayPreview() {
     };
 
     const handleGsiUpdate = (msg: { data: unknown }) => {
-      const payload = msg.data as { nickname: string | null; connected: boolean };
-      setGsiNickname(payload.nickname);
-      setGsiConnected(payload.connected);
+      applyGsiUpdate(msg.data as GsiUpdatePayload);
     };
 
     addListener("overlay_config_updated", handleOverlayConfigUpdated);
@@ -584,19 +887,22 @@ function OverlayPreview() {
     // Fallback: periodic refresh at slower rate when WS is not connected
     const fallbackInterval = window.setInterval(handleOverlayUpdate, 5000);
 
-    // Periodic GSI status polling
+    // OBS browser sources can miss WebSocket updates after reload/cache restore,
+    // so keep GSI polling fast enough for observer camera switches.
     const gsiStatusInterval = window.setInterval(() => {
-      getGsiStatusRequest()
-        .then((status: GsiStatus) => {
-          setGsiConnected(status.connected);
-          if (status.nickname && !gsiNickname) {
-            setGsiNickname(status.nickname);
-          }
+      Promise.all([getGsiStatusRequest(), getGsiStateRequest()])
+        .then(([status, state]: [GsiStatus, GsiState]) => {
+          applyGsiUpdate({
+            connected: status.connected,
+            nickname: status.nickname,
+            observed_player: status.observed_player,
+            state,
+          });
         })
         .catch(() => {
           setGsiConnected(false);
         });
-    }, 10000);
+    }, 1000);
 
     return () => {
       unsubscribe(matchChannel);
@@ -614,95 +920,138 @@ function OverlayPreview() {
     };
   }, [apiMatchId, subscribe, unsubscribe, addListener, removeListener]);
 
-  const match = overlayData?.match ?? FALLBACK_MATCH;
+  const match = applyGsiMapToMatch(overlayData?.match ?? FALLBACK_MATCH, gsiState);
 
   const { radiantPlayers, direPlayers } = useMemo(() => {
     return createHudPlayers(overlayData, match, settings);
   }, [overlayData, match, settings]);
 
+  const observedBackendPlayer = useMemo(() => {
+    return findObservedBackendPlayer(overlayData?.player_stats ?? [], gsiState);
+  }, [gsiState, overlayData]);
+
   const allPlayers = [...radiantPlayers, ...direPlayers];
+  const observedHudPlayer = observedBackendPlayer
+    ? mapStatsToHudPlayer(
+        observedBackendPlayer,
+        getGsiTeamLabel(gsiState),
+        settings.playerCameraUrls[observedBackendPlayer.id]
+      )
+    : null;
   const focusedPlayer =
     allPlayers.find((player) => player.id === settings.selectedPlayerId) ??
     radiantPlayers[0] ??
     direPlayers[0];
 
+  const gsiPlayer: HudPlayer | null = useMemo(() => {
+    const nickname = gsiNickname || getGsiNicknameFromState(gsiState);
+    const observedPlayer = getObservedGsiPlayer(gsiState);
+    const observedTeam = normalizeGsiTeam(
+      observedPlayer?.team || observedPlayer?.team_name || (gsiState?.player as GsiPlayer | undefined)?.team
+    );
+
+    if (!nickname && !gsiState?.hero) {
+      return null;
+    }
+
+    return {
+      id: "gsi-observed-player",
+      nickname: nickname || "Observed player",
+      realName: nickname || "Observed player",
+      team: getGsiTeamLabel(gsiState),
+      role: "Observed",
+      hero_name: normalizeGsiHeroName(
+        observedPlayer?.hero_name || (gsiState?.hero as GsiHero | undefined)?.name
+      ),
+      kills: observedPlayer?.kills ?? 0,
+      deaths: observedPlayer?.deaths ?? 0,
+      assists: observedPlayer?.assists ?? 0,
+      netWorth: observedPlayer?.net_worth ?? observedPlayer?.gold ?? 0,
+      lastHits: observedPlayer?.last_hits ?? 0,
+      cameraUrl:
+        observedTeam === "radiant"
+          ? settings.homeCameraUrl || undefined
+          : observedTeam === "dire"
+            ? settings.awayCameraUrl || undefined
+            : undefined,
+    };
+  }, [gsiNickname, gsiState, settings]);
+
+  const activePlayer = observedHudPlayer ?? gsiPlayer ?? focusedPlayer;
+  const activeNickname =
+    activePlayer?.nickname ||
+    gsiNickname ||
+    getGsiNicknameFromState(gsiState) ||
+    "Player cam";
+  const activeCameraUrl =
+    observedHudPlayer?.cameraUrl ||
+    gsiPlayer?.cameraUrl ||
+    (gsiPlayer
+      ? undefined
+      : focusedPlayer?.cameraUrl ||
+        settings.playerCameraUrls[settings.selectedPlayerId]) ||
+    undefined;
+
+  const allCameraUrls = useMemo(() => {
+    const urls = new Set<string>();
+    for (const p of allPlayers) {
+      if (p.cameraUrl) urls.add(p.cameraUrl);
+    }
+    if (gsiPlayer?.cameraUrl) urls.add(gsiPlayer.cameraUrl);
+    if (settings.homeCameraUrl) urls.add(settings.homeCameraUrl);
+    if (settings.awayCameraUrl) urls.add(settings.awayCameraUrl);
+    for (const url of Object.values(settings.playerCameraUrls)) {
+      if (url) urls.add(url);
+    }
+    return [...urls];
+  }, [allPlayers, gsiPlayer, settings]);
+
   const renderFullHud = () => (
-    <>
-      <header className="hud-topline">
-        <div className="hud-team hud-team-radiant">
-          <div className="hud-logo">{getInitials(match.home_team)}</div>
-          <strong>{match.home_team}</strong>
-        </div>
-
-        <div className="hud-score-core">
-          <span>{match.home_score}</span>
-          <div>
-            <strong>{formatTimer(match.timer_seconds)}</strong>
-            <small>{getStatusLabel(match.status)}</small>
-          </div>
-          <span>{match.away_score}</span>
-        </div>
-
-        <div className="hud-team hud-team-dire">
-          <strong>{match.away_team}</strong>
-          <div className="hud-logo">{getInitials(match.away_team)}</div>
-        </div>
-      </header>
-
-      {focusedPlayer && (
-        <section className="ingame-player-panel">
-          <div className="ingame-player-name">
-            {gsiNickname || focusedPlayer.nickname}
-            <span className={`gsi-status-dot ${gsiConnected ? "gsi-connected" : "gsi-disconnected"}`} />
-          </div>
-          <CameraFrame
-            cameraUrl={focusedPlayer.cameraUrl}
-            label={gsiNickname || focusedPlayer.nickname}
-            disabled={!settings.showWebcams}
-          />
-        </section>
-      )}
-
-      <div className="ingame-team-emblem ingame-team-emblem-home">
-        {getInitials(match.home_team)}
+    <section className="ingame-player-panel">
+      <div className="ingame-player-name">
+        <span>{activeNickname}</span>
+        <i className={`gsi-status-dot ${gsiConnected ? "gsi-connected" : "gsi-disconnected"}`} />
       </div>
-      <div className="ingame-team-emblem ingame-team-emblem-away">
-        {getInitials(match.away_team)}
-      </div>
-    </>
+      <PreloadedCameraPool
+        urls={allCameraUrls}
+        activeUrl={activeCameraUrl}
+        disabled={!settings.showWebcams}
+      />
+    </section>
   );
 
   const renderPlayerMode = () => {
-    if (!focusedPlayer) {
+    const player = activePlayer;
+
+    if (!player) {
       return <div className="broadcast-mode-empty">NO PLAYER DATA</div>;
     }
 
     return (
       <section className="player-popup-overlay">
         <article className="player-popup-card">
-          <div className="player-popup-logo">{getInitials(focusedPlayer.team)}</div>
+          <div className="player-popup-logo">{getInitials(player.team)}</div>
 
           <div className="player-popup-identity">
-            <h1>{gsiNickname || focusedPlayer.nickname}</h1>
-            <span>{focusedPlayer.team}</span>
-            <small>{focusedPlayer.role}</small>
+            <h1>{activeNickname}</h1>
+            <span>{player.team}</span>
+            <small>{player.hero_name || player.role}</small>
           </div>
 
           <div className="player-popup-stats">
             <div>
               <span>K / D / A</span>
               <strong>
-                {focusedPlayer.kills} / {focusedPlayer.deaths} /{" "}
-                {focusedPlayer.assists}
+                {player.kills} / {player.deaths} / {player.assists}
               </strong>
             </div>
             <div>
               <span>Net Worth</span>
-              <strong>{formatNetWorth(focusedPlayer.netWorth)}</strong>
+              <strong>{formatNetWorth(player.netWorth)}</strong>
             </div>
             <div>
               <span>Last Hits</span>
-              <strong>{focusedPlayer.lastHits}</strong>
+              <strong>{player.lastHits}</strong>
             </div>
           </div>
         </article>
@@ -741,62 +1090,76 @@ function OverlayPreview() {
     </section>
   );
 
-  const renderCasterMode = () => (
-    <section className="caster-screen">
-      <header className="studio-header">
-        <div>
-          <span>{getStageLabel(match)}</span>
-          <strong>{match.home_team}</strong>
-        </div>
-        <div className="studio-score">
-          {match.home_score}-{match.away_score}
-        </div>
-        <div>
-          <span>{getStatusLabel(match.status)}</span>
-          <strong>{match.away_team}</strong>
-        </div>
-      </header>
+  const renderCasterMode = () => {
+    const casterCameraUrl = settings.casterCameraUrl.trim();
 
-      <div className="caster-frame">
-        <div className="caster-camera-placeholder">
-          <span>CASTER DESK</span>
-          <strong>Camera Feed</strong>
+    return (
+      <section className="caster-screen">
+        <header className="studio-header">
+          <div>
+            <span>{getStageLabel(match)}</span>
+            <strong>{match.home_team}</strong>
+          </div>
+          <div className="studio-score">
+            {match.home_score}-{match.away_score}
+          </div>
+          <div>
+            <span>{getStatusLabel(match.status)}</span>
+            <strong>{match.away_team}</strong>
+          </div>
+        </header>
+
+        <div className="caster-frame">
+          <PreloadedCameraPool
+            urls={casterCameraUrl ? [casterCameraUrl] : []}
+            activeUrl={casterCameraUrl || undefined}
+            disabled={!settings.showWebcams}
+            placeholderTitle="Caster desk"
+            emptyLabel="Camera Feed"
+          />
         </div>
-      </div>
 
-      <footer className="studio-lower">
-        <span>Dota 2 Broadcast</span>
-        <strong>{getMatchFormat(match)}</strong>
-        <span>{formatMatchTime(match)}</span>
-      </footer>
-    </section>
-  );
+        <footer className="studio-lower">
+          <span>Dota 2 Broadcast</span>
+          <strong>{getMatchFormat(match)}</strong>
+          <span>{formatMatchTime(match)}</span>
+        </footer>
+      </section>
+    );
+  };
 
-  const renderPauseMode = () => (
-    <section className="waiting-screen">
-      <div className="waiting-badge">{getStageLabel(match)}</div>
-      <h1>Next Match</h1>
-      <p>
-        {match.status === "paused"
-          ? "Match is paused"
-          : "Next match starts soon"}
-      </p>
+  const renderPauseMode = () => {
+    const waitingStageLabel =
+      settings.waitingStageLabel.trim() || getStageLabel(match);
+    const waitingTimerSeconds =
+      settings.waitingTimerSeconds ?? match.timer_seconds;
 
-      <div className="waiting-timer">{formatTimer(match.timer_seconds)}</div>
+    return (
+      <section className="waiting-screen">
+        <div className="waiting-badge">{waitingStageLabel}</div>
+        <h1>Next Match</h1>
+        <p>
+          {match.status === "paused"
+            ? "Match is paused"
+            : "Next match starts soon"}
+        </p>
 
-      <div className="waiting-matchup">
-        <div>
-          <span>{getInitials(match.home_team)}</span>
-          <strong>{match.home_team}</strong>
+        <div className="waiting-timer">{formatTimer(waitingTimerSeconds)}</div>
+
+        <div className="waiting-matchup">
+          <div>
+            <span>{getInitials(match.home_team)}</span>
+            <strong>{match.home_team}</strong>
+          </div>
+          <b>VS</b>
+          <div>
+            <strong>{match.away_team}</strong>
+            <span>{getInitials(match.away_team)}</span>
+          </div>
         </div>
-        <b>VS</b>
-        <div>
-          <strong>{match.away_team}</strong>
-          <span>{getInitials(match.away_team)}</span>
-        </div>
-      </div>
-    </section>
-  );
+      </section>
+    );
+  };
 
   const renderOverlayMode = () => {
     if (settings.hudMode === "player") return renderPlayerMode();

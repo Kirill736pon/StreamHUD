@@ -2,6 +2,8 @@ services:
   backend:
     build: ./backend
     container_name: streamhud-backend
+    ports:
+      - "8000:8000"
     volumes:
       - streamhud-data:/app/data
     restart: unless-stopped
