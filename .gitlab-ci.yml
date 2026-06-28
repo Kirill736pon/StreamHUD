@@ -10,7 +10,6 @@ frontend-lint:
   stage: lint
   image:
     name: public.ecr.aws/docker/library/node:22-slim
-    pull_policy: if-not-present
   script:
     - cd frontend
     - npm ci
@@ -25,7 +24,6 @@ frontend-typecheck:
   stage: build
   image:
     name: public.ecr.aws/docker/library/node:22-slim
-    pull_policy: if-not-present
   script:
     - cd frontend
     - npm ci
@@ -40,7 +38,6 @@ backend-pytest:
   stage: test
   image:
     name: public.ecr.aws/docker/library/python:3.11-slim
-    pull_policy: if-not-present
   script:
     - cd backend
     - pip install -e ".[test]"
@@ -53,7 +50,6 @@ backend-integration:
   stage: test
   image:
     name: public.ecr.aws/docker/library/python:3.11-slim
-    pull_policy: if-not-present
   services: []
   script:
     - cd backend
@@ -71,7 +67,6 @@ lychee:
   image:
     name: ghcr.io/lycheeverse/lychee:latest
     entrypoint: [""]
-    pull_policy: if-not-present
   script:
     - lychee --verbose --no-progress './**/*.md'
   rules:
@@ -84,7 +79,6 @@ frontend-dependency-audit:
   stage: qa_check
   image:
     name: public.ecr.aws/docker/library/node:22-slim
-    pull_policy: if-not-present
   script:
     - cd frontend
     - npm ci
