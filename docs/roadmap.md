@@ -38,7 +38,7 @@
 
 ## Sprint 4 (22.06.26 - 28.06.26) — *Integration & Tournament Readiness*
 
-**Sprint Goal:** Finalise Dota 2 HUD integration, webcam support, and prepare for live tournament broadcast on June 24.
+**Sprint Goal:** Prepare a product version with sufficient functionality for the client to use in a Dota 2 tournament on June 24; prepare the tournament setup and a broadcast overlay displaying the current player, their webcam feed, and match statistics.
 
 **Focus:** Webcam integration, Dota 2 API, tournament-specific overlays.
 
