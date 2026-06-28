@@ -8,7 +8,8 @@ stages:
 
 frontend-lint:
   stage: lint
-  image: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/node:22-slim
+  image:
+    name: mirror.gcr.io/library/node:22-slim
   script:
     - cd frontend
     - npm ci
@@ -21,7 +22,8 @@ frontend-lint:
 
 frontend-typecheck:
   stage: build
-  image: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/node:22-slim
+  image:
+    name: mirror.gcr.io/library/node:22-slim
   script:
     - cd frontend
     - npm ci
@@ -34,7 +36,8 @@ frontend-typecheck:
 
 backend-pytest:
   stage: test
-  image: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/python:3.11-slim
+  image:
+    name: mirror.gcr.io/library/python:3.11-slim
   script:
     - cd backend
     - pip install -e ".[test]"
@@ -45,7 +48,8 @@ backend-pytest:
 
 backend-integration:
   stage: test
-  image: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/python:3.11-slim
+  image:
+    name: mirror.gcr.io/library/python:3.11-slim
   services: []
   script:
     - cd backend
@@ -58,13 +62,16 @@ backend-integration:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
 
-lychee:
-  stage: test
+# --- Additional QA check stage ---
+
+frontend-dependency-audit:
+  stage: qa_check
   image:
-    name: lycheeverse/lychee:latest
-    entrypoint: [""]
+    name: mirror.gcr.io/library/node:22-slim
   script:
-    - lychee --verbose --no-progress './**/*.md'
+    - cd frontend
+    - npm ci
+    - npm audit --omit=dev --audit-level=high
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'

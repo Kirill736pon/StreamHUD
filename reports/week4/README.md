@@ -180,6 +180,8 @@ The CI pipeline runs all tests and reports coverage. The coverage gate fails the
 | Dependency Audit | ![Dependency Audit](images/dependency_audit.png) |
 | Branch Protection | ![Branch Protection](images/branch_protection.png) |
 
+The additional QA check is the frontend runtime dependency audit. It runs in GitLab CI as the `frontend-dependency-audit` job in the `qa_check` stage and executes `npm audit --omit=dev --audit-level=high`.
+
 ## 25. Short explanation of how the Assignment 4 tests, CI checks, quality requirement tests, and Definition of Done will continue to govern later project work
 
 The Assignment 4 tests, CI checks, quality requirement tests, and Definition of Done will continue to govern later project work by:

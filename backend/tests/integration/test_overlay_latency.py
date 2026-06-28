@@ -9,50 +9,64 @@ import json
 import time
 
 import pytest
-import pytest_asyncio
 from httpx import AsyncClient
 from websockets.asyncio.client import connect as ws_connect
 
 
+async def _create_live_match(client: AsyncClient) -> str:
+    response = await client.post(
+        "/api/matches",
+        json={
+            "home_team": "Latency Alpha",
+            "away_team": "Latency Beta",
+            "sport": "dota2",
+        },
+    )
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
 @pytest.mark.asyncio
-async def test_overlay_update_latency(seeded_client: AsyncClient):
+async def test_overlay_update_latency():
     """Measure latency between PATCH score and WebSocket score_updated event.
 
     Runs 20 iterations and verifies ≥95% complete within 2 seconds.
     """
     base_url = "http://127.0.0.1:8000"
     ws_url = "ws://127.0.0.1:8000/ws"
-    match_id = "test-match-1"
     iterations = 20
     threshold_seconds = 2.0
     min_pass_ratio = 0.95
 
     latencies = []
 
-    for i in range(iterations):
-        async with ws_connect(ws_url) as ws:
-            await ws.send(json.dumps({
-                "action": "subscribe",
-                "channel": f"match:{match_id}"
-            }))
-            await asyncio.sleep(0.05)
+    async with AsyncClient(base_url=base_url, timeout=10.0) as live_client:
+        match_id = await _create_live_match(live_client)
 
-            start = time.perf_counter()
+        for i in range(iterations):
+            async with ws_connect(ws_url) as ws:
+                await ws.send(json.dumps({
+                    "action": "subscribe",
+                    "channel": f"match:{match_id}"
+                }))
+                await asyncio.sleep(0.05)
 
-            response = await seeded_client.patch(
-                f"/api/matches/{match_id}/game/score",
-                json={"home_score": i, "away_score": i}
-            )
-            assert response.status_code == 200
+                start = time.perf_counter()
 
-            ws_event = await asyncio.wait_for(ws.recv(), timeout=5.0)
-            elapsed = time.perf_counter() - start
+                response = await live_client.patch(
+                    f"/api/matches/{match_id}/game/score",
+                    json={"home_score": i, "away_score": i}
+                )
+                assert response.status_code == 200
 
-            event_data = json.loads(ws_event)
-            assert event_data["type"] == "score_updated"
-            assert event_data["data"]["home_score"] == i
+                ws_event = await asyncio.wait_for(ws.recv(), timeout=5.0)
+                elapsed = time.perf_counter() - start
 
-            latencies.append(elapsed)
+                event_data = json.loads(ws_event)
+                assert event_data["type"] == "score_updated"
+                assert event_data["data"]["home_score"] == i
+
+                latencies.append(elapsed)
 
     latencies.sort()
     p95_index = int(len(latencies) * 0.95)

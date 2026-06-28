@@ -68,7 +68,7 @@
 
 | Date | Executed by | Result | Notes |
 |------|-------------|--------|-------|
-| 2026-06-26 | Customer | Pass | Overlay worked correctly throughout the broadcast |
+| 2026-06-26 | Customer | Partial | Match data entry and overlay update were reviewed, but data loss after Docker restart prevented full acceptance |
 
 ---
 
@@ -104,4 +104,4 @@
 
 | Date | Executed by | Result | Notes |
 |------|-------------|--------|-------|
-| 2026-06-26 | Customer | Pass | Player switching worked correctly; HUD and webcams updated in real time |
+| 2026-06-26 | Customer | Fail | Dota/GSI webcam integration returned a 400 error during the customer review, so automatic player/webcam switching was not accepted |
