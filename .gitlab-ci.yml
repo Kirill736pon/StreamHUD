@@ -9,7 +9,7 @@ stages:
 frontend-lint:
   stage: lint
   image:
-    name: public.ecr.aws/docker/library/node:22-slim
+    name: mirror.gcr.io/library/node:22-slim
   script:
     - cd frontend
     - npm ci
@@ -23,7 +23,7 @@ frontend-lint:
 frontend-typecheck:
   stage: build
   image:
-    name: public.ecr.aws/docker/library/node:22-slim
+    name: mirror.gcr.io/library/node:22-slim
   script:
     - cd frontend
     - npm ci
@@ -37,7 +37,7 @@ frontend-typecheck:
 backend-pytest:
   stage: test
   image:
-    name: public.ecr.aws/docker/library/python:3.11-slim
+    name: mirror.gcr.io/library/python:3.11-slim
   script:
     - cd backend
     - pip install -e ".[test]"
@@ -49,7 +49,7 @@ backend-pytest:
 backend-integration:
   stage: test
   image:
-    name: public.ecr.aws/docker/library/python:3.11-slim
+    name: mirror.gcr.io/library/python:3.11-slim
   services: []
   script:
     - cd backend
@@ -78,7 +78,7 @@ lychee:
 frontend-dependency-audit:
   stage: qa_check
   image:
-    name: public.ecr.aws/docker/library/node:22-slim
+    name: mirror.gcr.io/library/node:22-slim
   script:
     - cd frontend
     - npm ci
