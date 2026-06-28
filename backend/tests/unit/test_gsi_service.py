@@ -41,11 +41,11 @@ class TestGsiService:
         })
         assert service.get_nickname() == "SpectatedPlayer"
 
-    def test_get_nickname_provider_fallback(self):
-        """Test get_nickname falls back to provider.name."""
+    def test_get_nickname_ignores_provider_name(self):
+        """Test get_nickname ignores provider.name because it is not the observed player."""
         service = GsiService()
         service.merge_update({"provider": {"name": "MachineOwner"}})
-        assert service.get_nickname() == "MachineOwner"
+        assert service.get_nickname() is None
 
     def test_get_nickname_none(self):
         """Test get_nickname returns None when no names available."""

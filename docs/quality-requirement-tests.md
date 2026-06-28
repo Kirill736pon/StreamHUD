@@ -17,7 +17,7 @@ Each QRT links to a specific quality requirement, describes the verification met
 **Automated command or CI check:**
 ```bash
 cd backend
-uvicorn app.main:app --host 127.0.0.1 --port 8002 &
+uvicorn app.main:app --host 127.0.0.1 --port 8000 &
 sleep 3
 pytest tests/integration/test_overlay_latency.py -v --tb=short
 ```
@@ -41,7 +41,7 @@ pytest tests/integration/test_overlay_latency.py -v --tb=short
 **Automated command or CI check:**
 ```bash
 cd backend
-uvicorn app.main:app --host 127.0.0.1 --port 8002 &
+uvicorn app.main:app --host 127.0.0.1 --port 8000 &
 sleep 3
 pytest tests/load/test_gsi_throughput.py -v --tb=short
 ```
@@ -65,7 +65,7 @@ pytest tests/load/test_gsi_throughput.py -v --tb=short
 **Automated command or CI check:**
 ```bash
 cd backend
-uvicorn app.main:app --host 127.0.0.1 --port 8002 &
+uvicorn app.main:app --host 127.0.0.1 --port 8000 &
 sleep 3
 pytest tests/integration/test_ws_reconnect.py -v --tb=short
 ```
@@ -89,7 +89,7 @@ pytest tests/integration/test_ws_reconnect.py -v --tb=short
 **Automated command or CI check:**
 ```bash
 cd backend
-uvicorn app.main:app --host 127.0.0.1 --port 8002 &
+uvicorn app.main:app --host 127.0.0.1 --port 8000 &
 sleep 3
 pytest tests/integration/test_data_integrity.py -v --tb=short
 ```
@@ -113,7 +113,7 @@ pytest tests/integration/test_data_integrity.py -v --tb=short
 **Automated command or CI check:**
 ```bash
 cd backend
-uvicorn app.main:app --host 127.0.0.1 --port 8002 &
+uvicorn app.main:app --host 127.0.0.1 --port 8000 &
 sleep 3
 pytest tests/benchmark/test_api_response_time.py -v --tb=short
 ```
@@ -162,9 +162,9 @@ npx tsc -b --noEmit
 cd backend
 pip install -e ".[test]"
 pytest tests/unit/ \
-  --cov=app/services/gsi_service \
-  --cov=app/ws_manager \
-  --cov=app/routers/score_timer_router \
+  --cov=app.services.gsi_service \
+  --cov=app.ws_manager \
+  --cov=app.routers.score_timer_router \
   --cov-fail-under=30 \
   -v --tb=short
 ```

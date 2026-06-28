@@ -930,7 +930,10 @@ function OverlayPreview() {
     return findObservedBackendPlayer(overlayData?.player_stats ?? [], gsiState);
   }, [gsiState, overlayData]);
 
-  const allPlayers = [...radiantPlayers, ...direPlayers];
+  const allPlayers = useMemo(
+    () => [...radiantPlayers, ...direPlayers],
+    [radiantPlayers, direPlayers]
+  );
   const observedHudPlayer = observedBackendPlayer
     ? mapStatsToHudPlayer(
         observedBackendPlayer,

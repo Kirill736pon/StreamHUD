@@ -20,8 +20,8 @@ async def test_overlay_update_latency(seeded_client: AsyncClient):
 
     Runs 20 iterations and verifies ≥95% complete within 2 seconds.
     """
-    base_url = "http://127.0.0.1:8002"
-    ws_url = "ws://127.0.0.1:8002/ws"
+    base_url = "http://127.0.0.1:8000"
+    ws_url = "ws://127.0.0.1:8000/ws"
     match_id = "test-match-1"
     iterations = 20
     threshold_seconds = 2.0

@@ -23,7 +23,7 @@ async def test_websocket_reconnect_and_resubscribe(seeded_client):
     3. Reconnect and re-subscribe within 5 seconds
     4. Verify post-reconnect events arrive
     """
-    ws_url = "ws://127.0.0.1:8002/ws"
+    ws_url = "ws://127.0.0.1:8000/ws"
     match_id = "test-match-1"
     reconnect_deadline = 5.0
     runs = 20

@@ -26,8 +26,10 @@ export function LiveKitCameraFrame({
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
+    const videoElement = videoRef.current;
+
     if (disabled || connectionState !== "connected") {
-      if (videoRef.current) videoRef.current.srcObject = null;
+      if (videoElement) videoElement.srcObject = null;
       return;
     }
 
@@ -41,16 +43,16 @@ export function LiveKitCameraFrame({
         )
       : videoTracks[0];
 
-    if (targetTrack && videoRef.current) {
+    if (targetTrack && videoElement) {
       const track = targetTrack.publication.track;
       if (track && track.kind === "video") {
-        track.attach(videoRef.current);
+        track.attach(videoElement);
       }
     }
 
     return () => {
-      if (videoRef.current) {
-        videoRef.current.srcObject = null;
+      if (videoElement) {
+        videoElement.srcObject = null;
       }
     };
   }, [tracks, selectedIdentity, disabled, connectionState]);

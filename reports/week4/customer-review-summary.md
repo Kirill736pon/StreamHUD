@@ -100,4 +100,4 @@ New or updated PBIs identified from this review:
 ## Links
 
 - Transcript: `reports/week4/customer-review-transcript.md`
-- Recording: https://ithelp.ktalk.ru/recordings/3fXgdLCfl7aYYxZVzqGo
+- Recording: shared through Moodle only as private instructor-accessible evidence.

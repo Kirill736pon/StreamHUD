@@ -53,9 +53,9 @@ Critical modules must achieve at least 30% line coverage:
 ```bash
 cd backend
 pytest tests/unit/ \
-  --cov=app/services/gsi_service \
-  --cov=app/ws_manager \
-  --cov=app/routers/score_timer_router \
+  --cov=app.services.gsi_service \
+  --cov=app.ws_manager \
+  --cov=app.routers.score_timer_router \
   --cov-fail-under=30
 ```
 
@@ -73,7 +73,7 @@ Integration tests verify interactions between product components under realistic
 
 ```bash
 cd backend
-uvicorn app.main:app --host 127.0.0.1 --port 8002 &
+uvicorn app.main:app --host 127.0.0.1 --port 8000 &
 sleep 3
 pytest tests/integration/ -v --tb=short
 kill %1 2>/dev/null || true
@@ -92,7 +92,7 @@ Load tests verify performance under sustained or burst load.
 
 ```bash
 cd backend
-uvicorn app.main:app --host 127.0.0.1 --port 8002 &
+uvicorn app.main:app --host 127.0.0.1 --port 8000 &
 sleep 3
 pytest tests/load/ tests/benchmark/ -v --tb=short
 kill %1 2>/dev/null || true

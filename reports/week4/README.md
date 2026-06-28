@@ -1,4 +1,4 @@
-# Week 3 Report - StreamHUD
+# Week 4 Report - StreamHUD
 
 ## Project
 
@@ -169,16 +169,16 @@ The CI pipeline runs all tests and reports coverage. The coverage gate fails the
 - Allowed to merge: Developers + Maintainers
 - Force push: Disabled
 
-**Screenshot:** ![Branch Protection](images/branch-protection.png)
+**Screenshot:** ![Branch Protection](images/branch_protection.png)
 
 ## 24. Screenshots or report links for linting, coverage, tests, and the additional QA check
 
 | Check | Screenshot |
 |-------|------------|
-| CI Pipeline | ![CI Pipeline](images/ci-pipline.png) |
+| CI Pipeline | ![CI Pipeline](images/ci_pipeline.png) |
 | Coverage Report | ![Coverage Report](images/coverage_report.png) |
 | Dependency Audit | ![Dependency Audit](images/dependency_audit.png) |
-| Branch Protection | ![Branch Protection](images/branch-protection.png) |
+| Branch Protection | ![Branch Protection](images/branch_protection.png) |
 
 ## 25. Short explanation of how the Assignment 4 tests, CI checks, quality requirement tests, and Definition of Done will continue to govern later project work
 
@@ -192,7 +192,9 @@ The Assignment 4 tests, CI checks, quality requirement tests, and Definition of 
 
 ## 26. Link to the SemVer release mapped to the Assignment 4 Sprint increment
 
-No release created for this sprint.
+[SemVer release v0.2.0](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/releases/v0.2.0)
+
+The release is mapped to the Assignment 4 Sprint increment and must be created from the protected default branch after the final merge.
 
 ## 27. Link to `CHANGELOG.md`
 
@@ -200,19 +202,27 @@ No release created for this sprint.
 
 ## 28. Public sanitized demo video shorter than two minutes
 
-Not available.
+[Public sanitized demo video](https://drive.google.com/file/d/1gl0ORLghQ6xAtCn4GrfJWpBor3201Eqz/view?usp=sharing)
 
 ## 29. Optional link to `reports/week4/presentation.pdf`
 
-Not published.
+[Sanitized public presentation PDF](presentation.pdf)
 
 ## 30. Public sanitized UAT results summary
 
-Not performed.
+The customer executed or validated three UAT scenarios during the Sprint Review recording. The private recording link and exact recording access details are provided through Moodle only.
+
+| Scenario | Status | Notes |
+|----------|--------|-------|
+| Tournament bracket display | Pass | Customer confirmed that the bracket displayed correctly |
+| Match data entry and overlay update | Partial | Data was lost after Docker restart, so the scenario could not be fully accepted |
+| Webcam integration via OBS | Fail | Dota/GSI connection returned a 400 error during review |
 
 ## 31. Link to the published customer review transcript
 
-The transcript is shared only through Moodle (private instructor-sharing channel). Public publication was refused.
+[Sanitized customer review transcript](customer-review-transcript.md)
+
+The private recording link and exact Moodle-only recording access details are not committed to the public repository.
 
 ## 32. Link to `reports/week4/customer-review-summary.md`
 
@@ -246,14 +256,14 @@ Fix Dota GSI/webcam connection and implement persistent config storage as highes
 | Zakhar Zaitcev | #32 | #44, #45, #46 | — |
 | Abubakr Safarzoda | #33 | #45 | — |
 | Aidar Alpysov | — | #37, #38, #39, #40, #41, #42, #43 | — |
-| Kirill | — | — | — |
+| Kirill Nikonov | No confirmed public Assignment 4 issue evidence before submission | No confirmed public Assignment 4 MR evidence before submission | — |
 
 ## 39. Embedded screenshots
 
 | Screenshot | Description |
 |------------|-------------|
-| ![Branch Protection](images/branch-protection.png) | Branch protection settings |
-| ![CI Pipeline](images/ci-pipline.png) | Latest CI run on default branch |
+| ![Branch Protection](images/branch_protection.png) | Branch protection settings |
+| ![CI Pipeline](images/ci_pipeline.png) | Latest CI run on default branch |
 | ![Coverage Report](images/coverage_report.png) | Coverage report |
 | ![Dependency Audit](images/dependency_audit.png) | Dependency audit results |
 
@@ -261,9 +271,9 @@ Fix Dota GSI/webcam connection and implement persistent config storage as highes
 
 | Item | Link |
 |------|------|
-| Product Backlog Board | [https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/boards/ID](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/boards/ID) |
-| Sprint Backlog Board | [https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/boards/ID?milestone_title=Sprint%204%20-%20Assignment%204](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/boards/ID?milestone_title=Sprint%204%20-%20Assignment%204) |
-| Sprint Milestone | [https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/milestones/ID](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/milestones/ID) |
+| Product Backlog Board | [https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/boards](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/boards) |
+| Sprint Backlog Board | [https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/boards?milestone_title=Sprint%204%20-%20Assignment%204](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/boards?milestone_title=Sprint%204%20-%20Assignment%204) |
+| Sprint Milestone | [https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/milestones/2#tab-issues](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/milestones/2#tab-issues) |
 | `docs/roadmap.md` | [https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/blob/main/docs/roadmap.md](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/blob/main/docs/roadmap.md) |
 | `docs/definition-of-done.md` | [https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/blob/main/docs/definition-of-done.md](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/blob/main/docs/definition-of-done.md) |
 | `docs/quality-requirements.md` | [https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/blob/main/docs/quality-requirements.md](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/blob/main/docs/quality-requirements.md) |
@@ -272,9 +282,11 @@ Fix Dota GSI/webcam connection and implement persistent config storage as highes
 | `docs/user-acceptance-tests.md` | [https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/blob/main/docs/user-acceptance-tests.md](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/blob/main/docs/user-acceptance-tests.md) |
 | CI Pipeline | [https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/pipelines](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/pipelines) |
 | Latest CI Run | [https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/pipelines/latest](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/pipelines/latest) |
-| SemVer Release | No release created |
+| SemVer Release | [v0.2.0](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/releases/v0.2.0) |
 | `CHANGELOG.md` | [https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/blob/main/CHANGELOG.md](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/blob/main/CHANGELOG.md) |
-| Demo Video | Not available |
+| Demo Video | [Public sanitized demo video](https://drive.google.com/file/d/1gl0ORLghQ6xAtCn4GrfJWpBor3201Eqz/view?usp=sharing) |
+| Presentation PDF | [reports/week4/presentation.pdf](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/blob/main/reports/week4/presentation.pdf) |
+| Presentation deck | [reports/week4/presentation.pptx](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/blob/main/reports/week4/presentation.pptx) |
 | `reports/week4/reflection.md` | [https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/blob/main/reports/week4/reflection.md](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/blob/main/reports/week4/reflection.md) |
 | `reports/week4/retrospective.md` | [https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/blob/main/reports/week4/retrospective.md](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/blob/main/reports/week4/retrospective.md) |
 | `reports/week4/llm-report.md` | [https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/blob/main/reports/week4/llm-report.md](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/blob/main/reports/week4/llm-report.md) |
