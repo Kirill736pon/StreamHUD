@@ -191,3 +191,19 @@ pytest tests/unit/ \
 | Integration test | Automated test for interaction between product components, such as API plus persistence or UI component plus state/API boundary. | Only if linked to a measurable QR scenario. |
 | UAT | Customer-executed end-user scenario. | No. |
 | Manual evidence | Observation, review, screenshot, or exploratory check. | No. |
+
+---
+
+## Architecture Decision Record Links
+
+> **Note:** After ADRs are created (Assignment 5), each QRT should also link to the relevant architecture decisions that support the tested quality requirement. Update this section once ADRs are available.
+
+| QRT | Related ADR(s) |
+|-----|---------------|
+| QRT-001 | TBD |
+| QRT-002 | TBD |
+| QRT-003 | TBD |
+| QRT-004 | TBD |
+| QRT-005 | TBD |
+| QRT-006 | TBD |
+| QRT-007 | TBD |

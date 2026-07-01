@@ -3,9 +3,9 @@ stages:
   - build
   - test
   - qa_check
+  - docs
 
 # --- Lint stage ---
-
 frontend-lint:
   stage: lint
   image:
@@ -19,6 +19,17 @@ frontend-lint:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
 
 # --- Build stage ---
+frontend-build:
+  stage: build
+  image:
+    name: mirror.gcr.io/library/node:22-slim
+  script:
+    - cd frontend
+    - npm ci
+    - npm run build
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
 
 frontend-typecheck:
   stage: build
@@ -33,7 +44,6 @@ frontend-typecheck:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
 
 # --- Test stage ---
-
 backend-pytest:
   stage: test
   image:
@@ -63,7 +73,6 @@ backend-integration:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
 
 # --- Additional QA check stage ---
-
 frontend-dependency-audit:
   stage: qa_check
   image:
@@ -72,6 +81,18 @@ frontend-dependency-audit:
     - cd frontend
     - npm ci
     - npm audit --omit=dev --audit-level=high
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+# --- Docs stage ---
+lychee:
+  stage: docs
+  image:
+    name: lycheeverse/lychee:latest
+    entrypoint: [""]
+  script:
+    - lychee --verbose --no-progress './**/*.md'
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
