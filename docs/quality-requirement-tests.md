@@ -26,7 +26,7 @@ pytest tests/integration/test_overlay_latency.py -v --tb=short
 
 **Test implementation:** [`backend/tests/integration/test_overlay_latency.py`](../backend/tests/integration/test_overlay_latency.py)
 
-**Evidence link:** ❓ CI pipeline run showing test results (to be added after first successful CI run)
+**Evidence link:** [Pipeline #48784](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/pipelines/48784)
 
 ---
 
@@ -50,7 +50,7 @@ pytest tests/load/test_gsi_throughput.py -v --tb=short
 
 **Test implementation:** [`backend/tests/load/test_gsi_throughput.py`](../backend/tests/load/test_gsi_throughput.py)
 
-**Evidence link:** ❓ CI pipeline run showing throughput metrics (to be added after first successful CI run)
+**Evidence link:** [Pipeline #48784](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/pipelines/48784)
 
 ---
 
@@ -74,7 +74,7 @@ pytest tests/integration/test_ws_reconnect.py -v --tb=short
 
 **Test implementation:** [`backend/tests/integration/test_ws_reconnect.py`](../backend/tests/integration/test_ws_reconnect.py)
 
-**Evidence link:** ❓ CI pipeline run showing reconnect timing (to be added after first successful CI run)
+**Evidence link:** [Pipeline #48784](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/pipelines/48784)
 
 ---
 
@@ -98,7 +98,7 @@ pytest tests/integration/test_data_integrity.py -v --tb=short
 
 **Test implementation:** [`backend/tests/integration/test_data_integrity.py`](../backend/tests/integration/test_data_integrity.py)
 
-**Evidence link:** ❓ CI pipeline run showing integrity test results (to be added after first successful CI run)
+**Evidence link:** [Pipeline #48784](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/pipelines/48784)
 
 ---
 
@@ -122,7 +122,7 @@ pytest tests/benchmark/test_api_response_time.py -v --tb=short
 
 **Test implementation:** [`backend/tests/benchmark/test_api_response_time.py`](../backend/tests/benchmark/test_api_response_time.py)
 
-**Evidence link:** ❓ CI pipeline run showing response time distribution (to be added after first successful CI run)
+**Evidence link:** [Pipeline #48784](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/pipelines/48784)
 
 ---
 
@@ -145,7 +145,7 @@ npx tsc -b --noEmit
 
 **CI job definition:** [`.gitlab-ci.yml`](../.gitlab-ci.yml) — `frontend-typecheck` job in `build` stage.
 
-**Evidence link:** ❓ Latest protected default-branch CI run showing the tsc job result and duration (to be added after first successful CI run)
+**Evidence link:** [Pipeline #48784](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/pipelines/48784)
 
 ---
 
@@ -177,7 +177,7 @@ pytest tests/unit/ \
 
 **CI job definition:** [`.gitlab-ci.yml`](../.gitlab-ci.yml) — `backend-pytest` job in `test` stage.
 
-**Evidence link:** ❓ Latest protected default-branch CI run showing coverage report per module (to be added after first successful CI run)
+**Evidence link:** [Pipeline #48784](https://gitlab.pg.innopolis.university/a.alpysov/streamhud/-/pipelines/48784)
 
 ---
 
